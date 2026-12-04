@@ -1,3 +1,5 @@
+import type { CSSProperties } from "react";
+
 // Login backdrop: a running track in perspective, one lane per runner.
 // Lanes sweep in once on load (no looping motion) and respect reduced motion.
 const LANES = [
@@ -54,7 +56,7 @@ export function LoginArt() {
           strokeLinecap="round"
           pathLength={100}
           strokeDasharray={l.dash}
-          style={{ animationDelay: `${i * 0.12}s`, filter: `drop-shadow(0 0 6px ${l.color})`, ["--lane-end" as string]: `${-14 - i * 4}` }}
+          style={{ animationDelay: `${i * 0.12}s`, filter: `drop-shadow(0 0 6px ${l.color})`, "--lane-end": `${-14 - i * 4}` } as CSSProperties}
         />
       ))}
       {/* finish line */}
