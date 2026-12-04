@@ -52,9 +52,9 @@ create table private.member_emails (
 );
 
 insert into public.members (slug, display_name, short_name, initials, color, rotation_slot, is_admin) values
-  ('jake',    'Jake Nelson',        'Jake',    'JN', '#FF5267', 0, true),
+  ('jake',    'Jake Nelson',        'Jake',    'JN', '#B389FF', 0, true),
   ('chaz',    'Chaz Nelson',        'Chaz',    'CN', '#4D9EFF', 1, false),
-  ('stephen', 'Stephen Edwards',    'Stephen', 'SE', '#B389FF', 2, false),
+  ('stephen', 'Stephen Edwards',    'Stephen', 'SE', '#FF5267', 2, false),
   ('jordan',  'Jordan Springwater', 'Jordan',  'JS', '#FF963D', 3, false);
 
 -- ---------------------------------------------------------------------------

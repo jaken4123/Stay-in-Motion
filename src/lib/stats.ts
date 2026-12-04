@@ -76,12 +76,17 @@ export function change(current: number, baseline: number): Change {
  * This week Monday→today vs. last week Monday→same weekday.
  * Never compares a partial week to a full one.
  */
-export function weekToDateChange(runs: Run[], today: ISODate, members: MemberFilter = null) {
+export function weekToDateChange(runs: Run[], today: ISODate, members: MemberFilter = null, now: Date | null = null) {
   const ws = weekStart(today);
   const elapsed = weekdayIndex(today);
   const lws = addDays(ws, -7);
+  const sameDay = addDays(lws, elapsed);
   const current = sumMiles(runs, ws, today, members);
-  const baseline = sumMiles(runs, lws, addDays(lws, elapsed), members);
+  // Last week's matching weekday only counts what had been logged by this
+  // time of day a week ago, so a morning check isn't compared to a full day.
+  const cutoff = now ? now.getTime() - 7 * 86_400_000 : null;
+  const baselineRuns = cutoff == null ? runs : runs.filter((r) => r.run_date !== sameDay || Date.parse(r.created_at) <= cutoff);
+  const baseline = sumMiles(baselineRuns, lws, sameDay, members);
   return { ...change(current, baseline), throughDow: elapsed, lastWeekStart: lws };
 }
 

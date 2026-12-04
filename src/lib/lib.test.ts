@@ -199,3 +199,13 @@ test("leaderboard ties share rank", () => {
   const lb = leaderboard(runs, ["jake", "chaz", "stephen", "jordan"], ws, addDays(ws, 6));
   assert.deepEqual(lb.map((r) => r.rank), [1, 1, 3, 4]);
 });
+
+test("same point last week respects time of day", () => {
+  const run = (date: string, mi: number, created: string): Run => ({ ...R("jake", date, mi), created_at: created });
+  const runs = [run("2026-11-30", 5, "2026-11-30T23:00:00Z")]; // last Mon, logged 5pm CT
+  const morning = new Date("2026-12-07T15:00:00Z"); // this Mon 9am CT
+  const evening = new Date("2026-12-08T01:00:00Z"); // this Mon 7pm CT
+  assert.equal(weekToDateChange(runs, "2026-12-07", null, morning).kind, "none");
+  const c = weekToDateChange(runs, "2026-12-07", null, evening);
+  assert.ok(c.kind === "pct" && c.baseline === 5);
+});
