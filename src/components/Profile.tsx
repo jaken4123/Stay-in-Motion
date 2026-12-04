@@ -174,7 +174,7 @@ export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubD
           </a>
         )}
         {me.is_admin && <GhostButton onClick={onAdmin}>Club admin</GhostButton>}
-        <GhostButton onClick={() => void backend.signOut().then(() => (window.location.href = "/login"))}>Sign out</GhostButton>
+        {backend.mode === "live" && <GhostButton onClick={() => void backend.signOut().then(() => (window.location.href = "/login"))}>Sign out</GhostButton>}
       </section>
     </div>
   );

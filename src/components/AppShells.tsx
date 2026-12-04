@@ -9,7 +9,7 @@ export function LiveApp() {
   return <ClubApp backend={backend} />;
 }
 
-export function DemoApp({ scenario }: { scenario: DemoScenario }) {
+export function DemoApp({ scenario, linkFor = (id) => `/preview?state=${id}` }: { scenario: DemoScenario; linkFor?: (id: DemoScenario) => string }) {
   const backend = useMemo(() => new DemoBackend(scenario), [scenario]);
   const label = SCENARIOS.find((s) => s.id === scenario)?.label;
   return (
@@ -22,7 +22,7 @@ export function DemoApp({ scenario }: { scenario: DemoScenario }) {
           <span>{label}</span>
           <span className="flex gap-2">
             {SCENARIOS.map((s) => (
-              <a key={s.id} href={`/preview?state=${s.id}`} className={`underline ${s.id === scenario ? "text-fg" : ""}`}>{s.id}</a>
+              <a key={s.id} href={linkFor(s.id)} className={`underline ${s.id === scenario ? "text-fg" : ""}`}>{s.id}</a>
             ))}
           </span>
         </div>
