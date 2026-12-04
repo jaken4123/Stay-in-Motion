@@ -1,0 +1,193 @@
+-- RLS + integrity tests. Run with scripts/test-db.sh against a throwaway database.
+\set ON_ERROR_STOP 1
+\set QUIET 1
+
+create schema t;
+grant usage on schema t to public;
+create table t.results (n serial, ok boolean, name text);
+grant insert, select on t.results to public;
+grant usage on sequence t.results_n_seq to public;
+
+create function t.ok(cond boolean, name text) returns void language plpgsql as $$
+begin insert into t.results(ok, name) values (coalesce(cond, false), name); end $$;
+
+-- t.throws: true if the statement raises (as the CURRENT role)
+create function t.throws(stmt text, name text) returns void language plpgsql as $$
+begin
+  begin
+    execute stmt;
+    insert into t.results(ok, name) values (false, name || ' (did not raise)');
+  exception when others then
+    insert into t.results(ok, name) values (true, name);
+  end;
+end $$;
+
+create function t.rows(stmt text) returns bigint language plpgsql as $$
+declare n bigint; begin execute stmt; get diagnostics n = row_count; return n; end $$;
+grant execute on all functions in schema t to public;
+
+-- Seed auth users (as superuser, like Supabase Auth would)
+insert into auth.users (id, email, email_confirmed_at) values
+  ('00000000-0000-0000-0000-00000000000a', 'jake@example.test',    now()),
+  ('00000000-0000-0000-0000-00000000000b', 'chaz@example.test',    now()),
+  ('00000000-0000-0000-0000-00000000000c', 'stephen@example.test', now()),
+  ('00000000-0000-0000-0000-00000000000d', 'jordan@example.test',  now()),
+  ('00000000-0000-0000-0000-0000000000ee', 'stranger@example.test', now()),
+  ('00000000-0000-0000-0000-0000000000ff', 'Chaz@Example.test', null);  -- unverified
+insert into private.member_emails (member_id, email)
+  select id, slug || '@example.test' from public.members;
+
+create function t.as_user(uid text) returns void language sql as $$
+  select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, false)
+$$;
+
+-- ===== Anonymous (a forwarded link with no sign-in) =========================
+set role anon;
+select t.throws('select * from public.runs', 'anon cannot read runs');
+select t.throws('select * from public.badges', 'anon cannot read badges');
+select t.throws('select * from public.members', 'anon cannot read members');
+select t.throws('select public.claim_membership()', 'anon cannot call claim_membership');
+reset role;
+
+-- ===== Unapproved Google account ===========================================
+select t.as_user('00000000-0000-0000-0000-0000000000ee');
+set role authenticated;
+select t.ok(public.claim_membership() is null, 'stranger cannot claim a seat');
+select t.ok((select count(*) from public.members) = 0, 'stranger sees no members');
+select t.ok((select count(*) from public.club_settings) = 0, 'stranger sees no settings');
+select t.throws('select * from private.member_emails', 'stranger cannot read emails');
+reset role;
+
+-- ===== Jake signs in, before claiming ======================================
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+select t.ok((select count(*) from public.members) = 0, 'unlinked account sees nothing before claim');
+select t.ok(public.claim_membership() is not null, 'jake claims his seat');
+select t.ok((select count(*) from public.members) = 4, 'jake sees 4 members');
+select t.throws('select * from private.member_emails', 'members cannot read raw emails');
+select t.ok((select count(*) from public.admin_member_status() where email_masked like '_•••@example.test') = 4, 'admin sees masked emails only');
+reset role;
+
+-- unverified account using a roster email (different case) cannot claim
+select t.as_user('00000000-0000-0000-0000-0000000000ff');
+set role authenticated;
+select t.ok(public.claim_membership() is null, 'unverified email cannot claim');
+reset role;
+
+-- other three claim
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated; select public.claim_membership(); reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000c'); set role authenticated; select public.claim_membership(); reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000d'); set role authenticated; select public.claim_membership(); reset role;
+
+-- stranger tries to claim chaz's already-linked seat by... cannot: email mismatch. (covered)
+
+-- ===== Runs ================================================================
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+insert into public.runs (id, run_date, distance_mi, duration_s, client_id)
+  values ('10000000-0000-0000-0000-000000000001', date '2026-11-30', 5.25, 2700, 'c0000000-0000-0000-0000-000000000001');
+select t.ok((select count(*) from public.runs) = 1, 'jake logs a run');
+-- double tap / retry with same client_id
+insert into public.runs (run_date, distance_mi, duration_s, client_id)
+  values (date '2026-11-30', 5.25, 2700, 'c0000000-0000-0000-0000-000000000001')
+  on conflict (client_id) do nothing;
+select t.ok((select count(*) from public.runs) = 1, 'retry with same client_id does not duplicate');
+select t.throws($$insert into public.runs (run_date, distance_mi, duration_s, client_id) values (current_date + 5, 3, 1800, gen_random_uuid())$$, 'future run date rejected');
+select t.throws($$insert into public.runs (run_date, distance_mi, duration_s, client_id) values (current_date, 10, 600, gen_random_uuid())$$, 'implausible pace rejected');
+select t.throws($$insert into public.runs (run_date, distance_mi, duration_s, client_id) values (current_date, 0, 600, gen_random_uuid())$$, 'zero miles rejected');
+select t.throws($$insert into public.runs (run_date, distance_mi, duration_s, client_id) values (current_date, -2, 600, gen_random_uuid())$$, 'negative miles rejected');
+select t.throws($$insert into public.runs (member_id, run_date, distance_mi, duration_s, client_id) select id, current_date, 3, 1800, gen_random_uuid() from public.members where slug='chaz'$$, 'jake cannot log a run as chaz');
+select t.throws($$update public.runs set member_id = (select id from public.members where slug='chaz') where id = '10000000-0000-0000-0000-000000000001'$$, 'run owner cannot be reassigned');
+select t.ok(t.rows($$update public.runs set distance_mi = 5.5 where id = '10000000-0000-0000-0000-000000000001'$$) = 1, 'jake edits own run');
+select t.ok((select count(*) from public.team_goals) = 0, 'no team goals yet');
+insert into public.team_goals (week_start, goal_mi) values (date '2026-11-30', 60);
+select t.ok((select goal_mi from public.team_goals) = 60, 'admin sets team goal');
+reset role;
+
+select t.as_user('00000000-0000-0000-0000-00000000000b');
+set role authenticated;
+select t.ok((select count(*) from public.runs) = 1, 'chaz sees jake''s run (shared mileage)');
+select t.ok(t.rows($$update public.runs set distance_mi = 1 where id = '10000000-0000-0000-0000-000000000001'$$) = 0, 'chaz cannot edit jake''s run');
+select t.ok(t.rows($$delete from public.runs where id = '10000000-0000-0000-0000-000000000001'$$) = 0, 'chaz cannot delete jake''s run');
+select t.throws($$insert into public.team_goals (week_start, goal_mi) values (date '2026-12-07', 10)$$, 'non-admin cannot set team goal');
+select t.ok(t.rows($$update public.club_settings set default_team_goal_mi = 5$$) = 0, 'non-admin cannot change settings');
+select t.ok(t.rows($$update public.members set active = false$$) = 0, 'non-admin cannot manage members');
+insert into public.runs (id, run_date, distance_mi, duration_s, client_id)
+  values ('20000000-0000-0000-0000-000000000001', date '2026-12-01', 3, 1700, gen_random_uuid());
+reset role;
+
+select t.as_user('00000000-0000-0000-0000-00000000000a');
+set role authenticated;
+select t.ok(t.rows($$update public.runs set distance_mi = 1 where id = '20000000-0000-0000-0000-000000000001'$$) = 0, 'admin cannot rewrite someone else''s run');
+select t.ok(t.rows($$delete from public.runs where id = '20000000-0000-0000-0000-000000000001'$$) = 0, 'admin cannot delete someone else''s run');
+select t.throws($$update public.members set user_id = null where slug = 'chaz'$$, 'admin cannot re-point a member''s login');
+select t.ok(t.rows($$update public.members set color = '#4D9EFF' where slug = 'chaz'$$) = 1, 'admin can edit member display');
+
+-- ===== Badges ==============================================================
+insert into public.badges (run_id, kind, wording, recipient_id)
+  select '10000000-0000-0000-0000-000000000001', 'stay_in_motion', 'Attack Your Day', id from public.members where slug = 'chaz';
+insert into public.badges (run_id, kind, wording, recipient_id)
+  select '10000000-0000-0000-0000-000000000001', 'get_shit_on', 'Get Shit On 💩', id from public.members where slug = 'chaz';
+select t.ok((select count(*) from public.badges) = 2, 'one run sends one of each badge');
+-- retry / refresh path used by the app
+insert into public.badges (run_id, kind, wording, recipient_id)
+  select '10000000-0000-0000-0000-000000000001', 'stay_in_motion', 'Stay in Motion', id from public.members where slug = 'jordan'
+  on conflict (run_id, kind) do nothing;
+select t.ok((select count(*) from public.badges) = 2, 'badge retry does not duplicate');
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '10000000-0000-0000-0000-000000000001', 'get_shit_on', 'Get Shit On 💩', id from public.members where slug='stephen'$$, 'second trash-talk badge for same run rejected');
+reset role;
+-- a fresh run for self-send and other-owner tests
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+insert into public.runs (id, run_date, distance_mi, duration_s, client_id)
+  values ('10000000-0000-0000-0000-000000000002', date '2026-12-02', 2, 1100, gen_random_uuid());
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '10000000-0000-0000-0000-000000000002', 'stay_in_motion', 'Stay in Motion', id from public.members where slug='jake'$$, 'no self-sends');
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '10000000-0000-0000-0000-000000000002', 'stay_in_motion', 'You Rock', id from public.members where slug='chaz'$$, 'unknown wording rejected');
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '20000000-0000-0000-0000-000000000001', 'stay_in_motion', 'Stay in Motion', id from public.members where slug='jordan'$$, 'cannot send badge for someone else''s run');
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id, sender_id) select '10000000-0000-0000-0000-000000000002', 'stay_in_motion', 'Stay in Motion', (select id from public.members where slug='jordan'), id from public.members where slug='chaz'$$, 'cannot forge sender');
+select t.throws($$update public.badges set recipient_id = recipient_id$$, 'badges cannot be edited');
+-- edit the run: no new badges appear
+update public.runs set notes = 'edited' where id = '10000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from public.badges) = 2, 'editing a run creates no badges');
+reset role;
+
+-- deactivate stephen, then badge to him is refused
+update public.members set active = false where slug = 'stephen';
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '10000000-0000-0000-0000-000000000002', 'stay_in_motion', 'Stay in Motion', id from public.members where slug='stephen'$$, 'cannot badge an inactive member');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000c'); set role authenticated;
+select t.ok((select count(*) from public.runs) = 0, 'deactivated member loses access');
+reset role;
+update public.members set active = true where slug = 'stephen';
+
+select t.as_user('00000000-0000-0000-0000-0000000000ee'); set role authenticated;
+select t.ok((select count(*) from public.badges) = 0, 'stranger cannot read badges');
+select t.throws($$insert into public.badges (run_id, kind, wording, recipient_id) select '10000000-0000-0000-0000-000000000002', 'stay_in_motion', 'Stay in Motion', '00000000-0000-0000-0000-000000000000'$$, 'stranger cannot send badges');
+select t.throws($$insert into public.runs (run_date, distance_mi, duration_s, client_id) values (current_date, 3, 1800, gen_random_uuid())$$, 'stranger cannot log runs');
+reset role;
+
+-- received counters for chaz
+select t.ok((select count(*) from public.badges b join public.members m on m.id = b.recipient_id where m.slug='chaz' and kind='stay_in_motion') = 1, 'chaz Stay in Motion counter = 1');
+select t.ok((select count(*) from public.badges b join public.members m on m.id = b.recipient_id where m.slug='chaz' and kind='get_shit_on') = 1, 'chaz Get Shit On counter = 1');
+
+-- ===== Goals & prefs ========================================================
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+insert into public.personal_goals (weekly_goal_mi, set_at) values (20, '2020-01-01');
+select t.ok((select set_at > now() - interval '1 minute' from public.personal_goals), 'goal set_at cannot be backdated');
+select t.throws($$insert into public.personal_goals (member_id, weekly_goal_mi) select id, 5 from public.members where slug='jake'$$, 'cannot set someone else''s goal');
+insert into public.member_prefs (mute_trash_talk) values (true);
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.ok((select count(*) from public.member_prefs) = 0, 'prefs are private to their owner');
+reset role;
+
+-- ===== Hook =================================================================
+select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
+select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');
+
+\set QUIET 0
+select n, case when ok then 'PASS' else 'FAIL' end as result, name from t.results order by n;
+select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed from t.results;
+do $$ begin
+  if exists (select 1 from t.results where not ok) then raise exception 'RLS tests failed'; end if;
+end $$;
