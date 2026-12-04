@@ -37,7 +37,28 @@ body {
 body {
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
+  /* faint track-lane lines */
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(25% - 1px), rgba(255, 255, 255, 0.022) calc(25% - 1px) 25%);
+  background-attachment: fixed;
 }
+
+.wordmark {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  background: linear-gradient(90deg, #f8fafc 0%, #f8fafc 55%, #b389ff 70%, #4d9eff 80%, #ff5267 90%, #ff963d 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes lane-sweep {
+  from { stroke-dashoffset: 40; opacity: 0; }
+  20% { opacity: 1; }
+  to { stroke-dashoffset: var(--lane-end, -14); opacity: 1; }
+}
+.lane-sweep { stroke-dashoffset: var(--lane-end, -14); animation: lane-sweep 2.2s cubic-bezier(0.16, 0.84, 0.24, 1) both; }
 
 .num {
   font-family: var(--font-display);
@@ -82,7 +103,7 @@ body {
 .animate-burst { animation: burst 1600ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar-fill, .animate-rise, .animate-burst, .skeleton { transition: none !important; animation: none !important; }
+  .bar-fill, .animate-rise, .animate-burst, .skeleton, .lane-sweep { transition: none !important; animation: none !important; }
 }
 
 input[type="number"]::-webkit-inner-spin-button,

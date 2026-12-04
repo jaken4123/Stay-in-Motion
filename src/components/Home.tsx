@@ -14,7 +14,7 @@ export function Header({ today, weekLabel, rangeLabel, live }: { today: ISODate;
   return (
     <header className="flex items-center justify-between">
       <div>
-        <div className="num text-[22px] font-bold tracking-[0.08em]">STAY IN MOTION</div>
+        <div className="wordmark text-[24px]">STAY IN MOTION</div>
         <div className="text-[12px] text-muted">
           {fmtLong(today)} · {weekLabel} · {rangeLabel}
         </div>
