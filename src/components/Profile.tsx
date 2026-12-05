@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { type ISODate, addDays, fmtLong, fmtShort, fmtWeekRange, weekStart } from "@/lib/dates";
 import { currentGoal, formatDuration, formatPace, lockedGoal, sumMiles } from "@/lib/stats";
 import { badgeTotals } from "@/lib/view";
@@ -130,6 +130,22 @@ function Inbox({ data }: { data: ClubData }) {
 }
 
 // ---------------------------------------------------------------- Me
+/** Slim one-line badge totals for the profile (photos stay the star). */
+function BadgeStrip({ sim, gso }: { sim: number; gso: number }) {
+  const cell = (label: ReactNode, n: number) => (
+    <div className="flex flex-1 items-center justify-between gap-2 rounded-[12px] border border-line px-3 py-2">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</span>
+      <span className="num text-[20px] font-semibold leading-none" style={{ color: n > 0 ? "#F8FAFC" : "var(--color-muted)" }}>{n}</span>
+    </div>
+  );
+  return (
+    <div className="flex gap-2" aria-label="Badges received">
+      {cell("Stay in Motion", sim)}
+      {cell(<>Get Shit On <PoopLabel /></>, gso)}
+    </div>
+  );
+}
+
 export function MeView({ data, today, backend, refresh, onAdmin, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; backend: ClubBackend; refresh: () => void; onAdmin: () => void } & Omit<PhotoProps, "backend">) {
   const [tab, setTab] = useState<"photos" | "details">("photos");
   const me = data.members.find((m) => m.id === data.meId)!;
@@ -174,10 +190,14 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       <ProfileStats data={data} memberId={me.id} photos={photos} />
       <Segmented label="Profile view" value={tab} onChange={setTab}
         options={[{ value: "photos", label: "Photos" }, { value: "details", label: "Goals & settings" }]} />
-      {tab === "photos" && <ProfilePhotos data={data} backend={backend} memberId={me.id} photos={photos} error={photoError} reload={reloadPhotos} />}
+      {tab === "photos" && <>
+      <ProfilePhotos data={data} backend={backend} memberId={me.id} photos={photos} error={photoError} reload={reloadPhotos} />
+      <div className="flex flex-col gap-2">
+        <BadgeStrip sim={t.receivedSim} gso={t.receivedGso} />
+        <div className="text-[11px] text-muted">Sent: {t.sentSim} Stay in Motion · {t.sentGso} Get Shit On. Badges never affect miles, goals or battles.</div>
+      </div>
+      </>}
       {tab === "details" && <>
-      <BadgeCounters sim={t.receivedSim} gso={t.receivedGso} />
-      <div className="text-[12px] text-muted">Sent: {t.sentSim} Stay in Motion · {t.sentGso} Get Shit On. Badges never affect miles, goals or battles.</div>
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">
         <div className="label">Weekly goal</div>
