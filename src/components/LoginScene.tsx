@@ -4,9 +4,9 @@
 type Runner = { slug: string; name: string; initials: string; color: string; skin: string; x: number; y: number; scale: number; phase: 0 | 1 };
 
 const RUNNERS: Runner[] = [
-  { slug: "stephen", name: "Steve", initials: "SE", color: "#FF5267", skin: "#E2AE8A", x: 52, y: 572, scale: 0.6, phase: 1 },
+  { slug: "stephen", name: "Steve", initials: "SE", color: "#B389FF", skin: "#E2AE8A", x: 52, y: 572, scale: 0.6, phase: 1 },
   { slug: "jordan", name: "Jordan", initials: "JS", color: "#FF963D", skin: "#C98F6A", x: 250, y: 566, scale: 0.6, phase: 0 },
-  { slug: "jake", name: "Jake", initials: "JN", color: "#B389FF", skin: "#E6B28F", x: 26, y: 770, scale: 0.94, phase: 0 },
+  { slug: "jake", name: "Jake", initials: "JN", color: "#FF5267", skin: "#E6B28F", x: 26, y: 770, scale: 0.94, phase: 0 },
   { slug: "chaz", name: "Chaz", initials: "CN", color: "#4D9EFF", skin: "#E8B996", x: 222, y: 764, scale: 0.94, phase: 1 },
 ];
 

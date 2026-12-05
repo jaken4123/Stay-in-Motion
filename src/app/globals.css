@@ -11,9 +11,9 @@
   --color-go: #3dff8f;
   --color-go-ink: #04120a;
   --color-silver: #e5e7eb;
-  --color-jake: #b389ff;
+  --color-jake: #ff5267;
   --color-chaz: #4d9eff;
-  --color-stephen: #ff5267;
+  --color-stephen: #b389ff;
   --color-jordan: #ff963d;
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-barlow), "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -47,7 +47,7 @@ body {
   font-weight: 700;
   font-style: italic;
   letter-spacing: 0.06em;
-  background: linear-gradient(90deg, #f8fafc 0%, #f8fafc 55%, #b389ff 70%, #4d9eff 80%, #ff5267 90%, #ff963d 100%);
+  background: linear-gradient(90deg, #f8fafc 0%, #f8fafc 55%, #ff5267 70%, #4d9eff 80%, #b389ff 90%, #ff963d 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -60,7 +60,7 @@ body {
   font-style: italic;
   letter-spacing: 0.02em;
   color: #fffaf2;
-  text-shadow: 3px 3px 0 #b389ff, 6px 6px 0 #4d9eff, 9px 9px 0 #ff5267, 12px 12px 0 #ff963d;
+  text-shadow: 3px 3px 0 #ff5267, 6px 6px 0 #4d9eff, 9px 9px 0 #b389ff, 12px 12px 0 #ff963d;
 }
 
 @keyframes lane-sweep {
@@ -118,3 +118,65 @@ body {
 
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
+/* ── YOU KICK ASS run celebration (~1s) ───────────────────────────── */
+.poster-plain {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  line-height: 0.86;
+  letter-spacing: 0.01em;
+}
+.ka-backdrop { background: rgba(6, 9, 15, 0.94); animation: ka-backdrop 1050ms linear both; }
+@keyframes ka-backdrop { 0% { opacity: 0; } 12% { opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+.ka-card { animation: ka-card 1050ms cubic-bezier(0.2, 0.9, 0.2, 1) both; }
+@keyframes ka-card {
+  0% { opacity: 0; transform: translateX(-46%) skewX(-14deg); }
+  20% { opacity: 1; transform: translateX(2%) skewX(-6deg); }
+  28% { transform: translateX(0) skewX(-6deg); }
+  100% { opacity: 1; transform: translateX(0) skewX(-6deg); }
+}
+.ka-word { font-size: clamp(84px, 27vw, 128px); color: var(--ka); text-shadow: 0 4px 0 rgba(0, 0, 0, 0.45); }
+.ka-letter { animation: ka-letter 1050ms ease-in both; animation-delay: calc(var(--i) * 14ms); }
+@keyframes ka-letter {
+  0%, 56% { opacity: 1; transform: none; filter: none; }
+  86% { opacity: 0; transform: translateY(-6px) scale(0.55); filter: blur(3px); }
+  100% { opacity: 0; transform: translateY(-6px) scale(0.55); }
+}
+.ka-spark {
+  left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 9999px;
+  background: var(--ka); box-shadow: 0 0 6px var(--ka); opacity: 0;
+  animation: ka-spark 1050ms cubic-bezier(0.15, 0.7, 0.3, 1) both; animation-delay: calc(var(--i) * 14ms);
+}
+@keyframes ka-spark {
+  0%, 56% { opacity: 0; transform: translate(0, 0) scale(1); }
+  62% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--sx), var(--sy)) scale(0.3); }
+}
+/* finish-line stripe: checkered band swept left→right */
+.ka-stripe {
+  top: -20%; bottom: -20%; left: 0; width: 64px;
+  background:
+    repeating-conic-gradient(#f8fafc 0 25%, #0b0f18 0 50%) 0 0 / 32px 32px;
+  box-shadow: 0 0 0 3px var(--ka);
+  transform: translateX(-30vw) rotate(14deg);
+  animation: ka-stripe 1050ms cubic-bezier(0.55, 0, 0.35, 1) both;
+  opacity: 0.92;
+}
+@keyframes ka-stripe {
+  0%, 20% { transform: translateX(-30vw) rotate(14deg); }
+  54% { transform: translateX(130vw) rotate(14deg); }
+  100% { transform: translateX(130vw) rotate(14deg); }
+}
+.ka-sub { animation: ka-sub 1050ms ease both; }
+@keyframes ka-sub { 0%, 14% { opacity: 0; transform: translateY(8px); } 28% { opacity: 1; transform: none; } 76% { opacity: 1; } 96%, 100% { opacity: 0; } }
+.ka-skip { animation: ka-sub 1050ms ease both; }
+
+/* Reduce Motion: one plain fade in and out, nothing moves */
+.ka-reduced { animation: ka-fade 900ms linear both; }
+.ka-reduced .ka-backdrop, .ka-reduced .ka-card, .ka-reduced .ka-letter, .ka-reduced .ka-sub, .ka-reduced .ka-skip { animation: none; }
+@keyframes ka-fade { 0% { opacity: 0; } 22% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .ka-root * { animation: none !important; }
+}

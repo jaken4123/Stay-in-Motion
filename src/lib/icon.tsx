@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-const LANES = ["#B389FF", "#4D9EFF", "#FF5267", "#FF963D"];
+const LANES = ["#FF5267", "#4D9EFF", "#B389FF", "#FF963D"];
 
 /** Home-screen icon: four runner lanes over a finish line. */
 export function renderIcon(size: number, pad = 0) {

@@ -15,9 +15,9 @@ export const SCENARIOS: { id: DemoScenario; label: string; today: ISODate }[] = 
 ];
 
 const MEMBERS: Member[] = [
-  { id: "demo-jake", slug: "jake", display_name: "Jake Nelson", short_name: "Jake", initials: "JN", color: "#B389FF", rotation_slot: 0, is_admin: true, active: true },
+  { id: "demo-jake", slug: "jake", display_name: "Jake Nelson", short_name: "Jake", initials: "JN", color: "#FF5267", rotation_slot: 0, is_admin: true, active: true },
   { id: "demo-chaz", slug: "chaz", display_name: "Chaz Nelson", short_name: "Chaz", initials: "CN", color: "#4D9EFF", rotation_slot: 1, is_admin: false, active: true },
-  { id: "demo-stephen", slug: "stephen", display_name: "Stephen Edwards", short_name: "Stephen", initials: "SE", color: "#FF5267", rotation_slot: 2, is_admin: false, active: true },
+  { id: "demo-stephen", slug: "stephen", display_name: "Stephen Edwards", short_name: "Stephen", initials: "SE", color: "#B389FF", rotation_slot: 2, is_admin: false, active: true },
   { id: "demo-jordan", slug: "jordan", display_name: "Jordan Springwater", short_name: "Jordan", initials: "JS", color: "#FF963D", rotation_slot: 3, is_admin: false, active: true },
 ];
 
@@ -132,6 +132,9 @@ export class DemoBackend implements ClubBackend {
   }
 
   private validate(input: Omit<RunInput, "client_id">) {
+    // Demo-only test hook: lets the preview simulate a server failure on the next save.
+    const w = typeof window !== "undefined" ? (window as unknown as { __demoFailNextSave?: boolean }) : null;
+    if (w?.__demoFailNextSave) { w.__demoFailNextSave = false; throw new BackendError("Server error. Your run isn't saved — retry.", true); }
     if (!(input.distance_mi > 0 && input.distance_mi <= 100)) throw new BackendError("Some values are out of range.", false);
     if (!(input.duration_s > 0 && input.duration_s <= 86400)) throw new BackendError("Some values are out of range.", false);
     if (input.duration_s < input.distance_mi * 150) throw new BackendError("That pace looks off — check miles and time.", false);

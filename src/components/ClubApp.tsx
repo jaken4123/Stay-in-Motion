@@ -10,6 +10,7 @@ import { BattleDetail, BattlesView } from "./Battles";
 import { EnergySheet, RunFormSheet } from "./LogRun";
 import { AdminSheet, MeView, RunnerSheet, RunsView } from "./Profile";
 import { Notice, Skeleton } from "./ui";
+import { KickAssCelebration } from "./KickAss";
 
 type Tab = "home" | "battles" | "runs" | "me";
 
@@ -48,6 +49,8 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
   const [adminOpen, setAdminOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  const [kick, setKick] = useState<{ run: Run; color: string } | null>(null);
+  const celebrated = useRef<Set<string>>(new Set());
   const firstSeen = useRef<string | null | undefined>(undefined);
   const today = backend.today();
 
@@ -132,7 +135,14 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
     }
     if (isNew) {
       setTab("home");
-      setTimeout(() => setEnergyRun(run), 700);
+      // Celebrate once per newly saved run (never for edits, refreshes or retried saves of the same run).
+      if (!celebrated.current.has(run.id)) {
+        celebrated.current.add(run.id);
+        const color = (d ?? data)?.members.find((m) => m.id === run.member_id)?.color ?? "#3DFF8F";
+        setKick({ run, color });
+      } else {
+        setEnergyRun(run);
+      }
     }
   }
 
@@ -181,6 +191,11 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
           </>
         )}
       </main>
+
+      {kick && (
+        <KickAssCelebration color={kick.color} miles={kick.run.distance_mi}
+          onDone={() => { const r = kick.run; setKick(null); setEnergyRun(r); }} />
+      )}
 
       {toast && (
         <div role="status" className="animate-rise fixed left-1/2 z-[60] w-max max-w-[92vw] -translate-x-1/2 rounded-full border border-line-2 bg-panel px-4 py-2.5 text-[13px] shadow-lg"
