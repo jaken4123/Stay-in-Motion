@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 // Lane order = rotation slots: Jake, Chaz, Stephen, Jordan.
 const LANES = ["#FF5267", "#4D9EFF", "#B389FF", "#FF963D"];
+const NAMES = ["JAKE", "CHAZ", "STEVE", "JORDAN"];
 const VP = { x: 200, y: 400 }; // vanishing point on the horizon
 const FOOT = [-220, -10, 200, 410, 620]; // lane boundaries at the bottom edge (y = 860)
 
@@ -15,6 +16,7 @@ export function LoginHero({ button, error }: { button: ReactNode; error?: boolea
   const marks = [430, 452, 482, 524, 584, 666, 780];
   return (
     <main className="relative min-h-dvh overflow-hidden bg-[#010510] text-fg">
+      <style>{`.lh-name{transform-box:fill-box;transform-origin:center;animation:lh-pop 420ms cubic-bezier(.2,1.4,.4,1) both}@keyframes lh-pop{from{opacity:0;transform:translateY(8px) scale(.6)}to{opacity:1;transform:none}}@media (prefers-reduced-motion: reduce){.lh-name{animation:none}}`}</style>
       <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 400 860" preserveAspectRatio="xMidYMax slice">
         <defs>
           <radialGradient id="lh-glow" cx="50%" cy="46.5%" r="55%">
@@ -62,13 +64,19 @@ export function LoginHero({ button, error }: { button: ReactNode; error?: boolea
           {marks.map((y, i) => (
             <line key={y} x1={at(FOOT[0], y)} y1={y} x2={at(FOOT[4], y)} y2={y} stroke="#F8FAFC" strokeOpacity={0.05 + i * 0.012} strokeWidth="1" />
           ))}
-          {/* lane numbers near the start line */}
+          {/* lane number + runner name, popping in once after the lanes draw */}
           {LANES.map((c, i) => {
-            const y = 648;
-            const x = (at(FOOT[i], y) + at(FOOT[i + 1], y)) / 2;
+            const y = 640;
+            const mid = (at(FOOT[i], y) + at(FOOT[i + 1], y)) / 2;
+            const x = Math.min(358, Math.max(42, mid));
             return (
-              <text key={i} x={x} y={y} textAnchor="middle" fontSize="26" fontWeight="800" fontStyle="italic" fill={c} fillOpacity="0.85"
-                fontFamily="var(--font-barlow), sans-serif">{i + 1}</text>
+              <g key={i} className="lh-name" style={{ animationDelay: `${650 + i * 120}ms` }}>
+                <rect x={x - 34} y={y - 30} width="68" height="44" rx="10" fill="#010510" fillOpacity="0.55" stroke={c} strokeOpacity="0.7" strokeWidth="1.2" />
+                <text x={x} y={y - 10} textAnchor="middle" fontSize="15" fontWeight="800" fontStyle="italic" fill={c}
+                  fontFamily="var(--font-barlow), sans-serif">{i + 1}</text>
+                <text x={x} y={y + 7} textAnchor="middle" fontSize="13" fontWeight="700" fill="#F8FAFC" letterSpacing="1.2"
+                  fontFamily="var(--font-barlow), sans-serif">{NAMES[i]}</text>
+              </g>
             );
           })}
           {/* start line */}
