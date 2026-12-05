@@ -26,7 +26,7 @@ export function Header({ today, weekLabel, rangeLabel, live }: { today: ISODate;
           </span>
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/brand/logo.webp" alt="Stay in Motion logo" width={54} height={36} className="h-9 w-[54px] mix-blend-lighten" />
+        <img src="/brand/logo.webp" alt="Stay in Motion logo" width={54} height={36} className="h-9 w-[54px]" />
       </div>
     </header>
   );
