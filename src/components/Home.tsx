@@ -25,9 +25,8 @@ export function Header({ today, weekLabel, rangeLabel, live }: { today: ISODate;
             <span className="h-1.5 w-1.5 rounded-full bg-go" aria-hidden="true" /> Live
           </span>
         )}
-        <span aria-label="Stay in Motion club" className="num flex h-9 w-9 items-center justify-center rounded-[10px] border border-line-2 text-[13px] font-bold tracking-wide">
-          SIM
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/brand/logo.webp" alt="Stay in Motion logo" width={54} height={36} className="h-9 w-[54px] mix-blend-lighten" />
       </div>
     </header>
   );

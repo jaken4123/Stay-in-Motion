@@ -53,23 +53,6 @@ body {
   color: transparent;
 }
 
-/* Login poster title: chunky italic with a stacked runner-color shadow */
-.poster-title {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.02em;
-  color: #fffaf2;
-  text-shadow: 3px 3px 0 #ff5267, 6px 6px 0 #4d9eff, 9px 9px 0 #b389ff, 12px 12px 0 #ff963d;
-}
-
-@keyframes lane-sweep {
-  from { stroke-dashoffset: 40; opacity: 0; }
-  20% { opacity: 1; }
-  to { stroke-dashoffset: var(--lane-end, -14); opacity: 1; }
-}
-.lane-sweep { stroke-dashoffset: var(--lane-end, -14); animation: lane-sweep 2.2s cubic-bezier(0.16, 0.84, 0.24, 1) both; }
-
 .num {
   font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
@@ -113,7 +96,7 @@ body {
 .animate-burst { animation: burst 1600ms ease-out both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .bar-fill, .animate-rise, .animate-burst, .skeleton, .lane-sweep { transition: none !important; animation: none !important; }
+  .bar-fill, .animate-rise, .animate-burst, .skeleton { transition: none !important; animation: none !important; }
 }
 
 input[type="number"]::-webkit-inner-spin-button,
@@ -179,4 +162,13 @@ input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; marg
 @keyframes ka-fade { 0% { opacity: 0; } 22% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .ka-root * { animation: none !important; }
+}
+
+/* Login wordmark: clean condensed italic */
+.login-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.01em;
+  color: #f8fafc;
 }
