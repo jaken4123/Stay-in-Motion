@@ -187,7 +187,8 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
                 onEdit={(r) => { setEditing(r); setLogKey((k) => k + 1); setLogOpen(true); }}
                 onEnergy={(r) => setEnergyRun(r)} />
             )}
-            {tab === "me" && <MeView data={data} today={today} backend={backend} refresh={() => void refresh()} onAdmin={() => setAdminOpen(true)} />}
+            {tab === "me" && <MeView data={data} today={today} backend={backend} refresh={() => void refresh()} onAdmin={() => setAdminOpen(true)}
+              photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload} />}
 
             {logOpen && (
               <RunFormSheet key={logKey} open onClose={() => setLogOpen(false)} backend={backend} today={today} editing={editing}
@@ -203,7 +204,8 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
                 ) : undefined} />
             )}
             <BattleDetail b={battle} onClose={() => setBattleKey(null)} />
-            <RunnerSheet data={data} today={today} memberId={runnerId} onClose={() => setRunnerId(null)} />
+            <RunnerSheet data={data} today={today} memberId={runnerId} onClose={() => setRunnerId(null)}
+              backend={backend} photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload} />
             {adminOpen && <AdminSheet open data={data} today={today} backend={backend} refresh={() => void refresh()} onClose={() => setAdminOpen(false)} />}
           </>
         )}
@@ -230,7 +232,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
           </div>
           <nav aria-label="Main" className="grid grid-cols-5 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
             {TABS.map((t) => (
-              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); if (t.id === "runs") void photos.reload(); }} aria-current={tab === t.id ? "page" : undefined}
+              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); if (t.id === "runs" || t.id === "me") void photos.reload(); }} aria-current={tab === t.id ? "page" : undefined}
                 className={`h-14 border-t-2 text-[12px] ${tab === t.id ? "font-semibold text-fg" : "border-transparent text-muted"}`}
                 style={tab === t.id ? { borderColor: myColor } : undefined}>
                 {t.label}

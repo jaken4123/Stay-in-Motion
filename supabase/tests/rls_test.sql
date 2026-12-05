@@ -338,6 +338,38 @@ update public.member_prefs set morning_boost_enabled = false;
 reset role;
 select t.ok((select count(*) from public.boost_claim_due()) = 0, 'turning Morning Boost off stops boosts');
 
+-- ===== Feedback ==============================================================
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+insert into public.feedback (kind, body) values ('idea', 'Add a shoe mileage tracker');
+insert into public.feedback (kind, body, status, admin_note) values ('bug', 'Chart cuts off', 'done', 'sneaky');
+select t.ok((select count(*) from public.feedback) = 2, 'member sends feedback');
+select t.ok((select bool_and(status = 'new' and admin_note is null) from public.feedback), 'members cannot pre-mark their own request');
+select t.throws($$insert into public.feedback (body) values ('   ')$$, 'empty feedback rejected');
+select t.throws($$insert into public.feedback (kind, body) values ('spam', 'x')$$, 'unknown feedback type rejected');
+select t.ok(t.rows($$update public.feedback set status = 'done'$$) = 0, 'members cannot change status');
+select t.throws($$update public.feedback set body = 'edited'$$, 'members cannot rewrite sent feedback');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000d'); set role authenticated;
+insert into public.feedback (body) values ('Jordan idea');
+select t.ok((select count(*) from public.feedback) = 1, 'other members only see their own requests');
+select t.ok(t.rows($$delete from public.feedback where body = 'Add a shoe mileage tracker'$$) = 0, 'cannot delete someone else''s request');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.ok((select count(*) from public.feedback) = 3, 'admin sees every request');
+select t.ok(t.rows($$update public.feedback set status = 'planned', admin_note = 'On it' where body = 'Add a shoe mileage tracker'$$) = 1, 'admin sets status + note');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+select t.ok((select status = 'planned' and admin_note = 'On it' from public.feedback where kind = 'idea'), 'author sees the admin''s status and note');
+select t.ok(t.rows($$delete from public.feedback where kind = 'bug'$$) = 1, 'author can withdraw a request');
+reset role;
+select t.as_user('00000000-0000-0000-0000-0000000000ee'); set role authenticated;
+select t.ok((select count(*) from public.feedback) = 0, 'stranger sees no feedback');
+select t.throws($$insert into public.feedback (body) values ('hi')$$, 'stranger cannot send feedback');
+reset role;
+set role anon;
+select t.throws('select * from public.feedback', 'anon cannot read feedback');
+reset role;
+
 -- ===== Hook =================================================================
 select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
 select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');

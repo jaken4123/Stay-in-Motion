@@ -10,6 +10,9 @@ import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Segmented, Sheet
 import { PrivateTools } from "./Private";
 import { AddPhotoButton, CameraRollView, PhotoSheet } from "./CameraRoll";
 import { MorningBoost } from "./Boost";
+import { FeedbackButton } from "./Feedback";
+import { InsightsView } from "./Insights";
+import { ProfilePhotos, ProfileStats } from "./ProfilePhotos";
 
 // ---------------------------------------------------------------- My runs
 function WeeklyBars({ runs, today, color }: { runs: Run[]; today: ISODate; color: string }) {
@@ -38,7 +41,7 @@ type PhotoProps = { backend: ClubBackend; photos: RunPhoto[] | null; photoError:
 
 export function RunsView({ data, today, onEdit, onEnergy, backend, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; onEdit: (r: Run) => void; onEnergy: (r: Run) => void } & PhotoProps) {
   const me = data.members.find((m) => m.id === data.meId)!;
-  const [view, setView] = useState<"runs" | "roll">("runs");
+  const [view, setView] = useState<"runs" | "roll" | "insights">("runs");
   const [openPhoto, setOpenPhoto] = useState<RunPhoto | null>(null);
   const photoFor = (id: string) => photos?.find((p) => p.run_id === id);
   const mine = data.runs.filter((r) => r.member_id === data.meId).sort((a, b) => (a.run_date === b.run_date ? b.created_at.localeCompare(a.created_at) : b.run_date.localeCompare(a.run_date)));
@@ -50,10 +53,11 @@ export function RunsView({ data, today, onEdit, onEnergy, backend, photos, photo
   const unsent = (r: Run) => ["stay_in_motion", "get_shit_on"].filter((k) => !data.badges.some((b) => b.run_id === r.id && b.kind === k)).length;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="num text-[30px] font-semibold tracking-wide">{view === "runs" ? "MY RUNS" : "CAMERA ROLL"}</h1>
+      <h1 className="num text-[30px] font-semibold tracking-wide">{view === "runs" ? "MY RUNS" : view === "roll" ? "CAMERA ROLL" : "INSIGHTS"}</h1>
       <Segmented label="Runs view" value={view} onChange={setView}
-        options={[{ value: "runs", label: "My runs" }, { value: "roll", label: "Camera Roll" }]} />
+        options={[{ value: "runs", label: "My runs" }, { value: "roll", label: "Camera Roll" }, { value: "insights", label: "Insights" }]} />
       {view === "roll" && <CameraRollView data={data} backend={backend} photos={photos} error={photoError} reload={reloadPhotos} />}
+      {view === "insights" && <InsightsView data={data} today={today} />}
       {view === "runs" && <>
       <WeeklyBars runs={mine} today={today} color={me.color} />
       {mine.length === 0 && <p className="text-[14px] text-muted">No runs yet. Your history will show up here after your first Log Run.</p>}
@@ -126,7 +130,8 @@ function Inbox({ data }: { data: ClubData }) {
 }
 
 // ---------------------------------------------------------------- Me
-export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubData; today: ISODate; backend: ClubBackend; refresh: () => void; onAdmin: () => void }) {
+export function MeView({ data, today, backend, refresh, onAdmin, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; backend: ClubBackend; refresh: () => void; onAdmin: () => void } & Omit<PhotoProps, "backend">) {
+  const [tab, setTab] = useState<"photos" | "details">("photos");
   const me = data.members.find((m) => m.id === data.meId)!;
   const t = badgeTotals(data, me.id);
   const ws = weekStart(today);
@@ -159,12 +164,18 @@ export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubD
   return (
     <div className="flex flex-col gap-6">
       <header className="flex items-center gap-3">
-        <Avatar m={me} size={48} />
-        <div>
+        <Avatar m={me} size={64} />
+        <div className="min-w-0 flex-1">
           <h1 className="num text-[28px] font-semibold leading-none" style={{ color: textTint(me.color) }}>{me.display_name}</h1>
           <div className="text-[12px] text-muted">{me.is_admin ? "Club admin" : "Founding member"}</div>
         </div>
+        <FeedbackButton data={data} backend={backend} />
       </header>
+      <ProfileStats data={data} memberId={me.id} photos={photos} />
+      <Segmented label="Profile view" value={tab} onChange={setTab}
+        options={[{ value: "photos", label: "Photos" }, { value: "details", label: "Goals & settings" }]} />
+      {tab === "photos" && <ProfilePhotos data={data} backend={backend} memberId={me.id} photos={photos} error={photoError} reload={reloadPhotos} />}
+      {tab === "details" && <>
       <BadgeCounters sim={t.receivedSim} gso={t.receivedGso} />
       <div className="text-[12px] text-muted">Sent: {t.sentSim} Stay in Motion · {t.sentGso} Get Shit On. Badges never affect miles, goals or battles.</div>
 
@@ -201,12 +212,13 @@ export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubD
         {me.is_admin && <GhostButton onClick={onAdmin}>Club admin</GhostButton>}
         {backend.mode === "live" && <GhostButton onClick={() => void backend.signOut().then(() => (window.location.href = "/login"))}>Sign out</GhostButton>}
       </section>
+      </>}
     </div>
   );
 }
 
 // ---------------------------------------------------------------- Runner profile
-export function RunnerSheet({ data, today, memberId, onClose }: { data: ClubData; today: ISODate; memberId: string | null; onClose: () => void }) {
+export function RunnerSheet({ data, today, memberId, onClose, backend, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; memberId: string | null; onClose: () => void } & PhotoProps) {
   const m = data.members.find((x) => x.id === memberId);
   if (!m) return null;
   const t = badgeTotals(data, m.id);
@@ -219,6 +231,11 @@ export function RunnerSheet({ data, today, memberId, onClose }: { data: ClubData
         <div className="flex items-baseline justify-between">
           <span className="num text-[40px] font-semibold">{sumMiles(data.runs, ws, today, new Set([m.id])).toFixed(1)} mi</span>
           <span className="text-[13px] text-muted">this week · {goal == null ? "Goal not set" : `goal ${goal} mi`}</span>
+        </div>
+        <ProfileStats data={data} memberId={m.id} photos={photos} />
+        <div className="flex flex-col gap-2">
+          <div className="label">Photos</div>
+          <ProfilePhotos data={data} backend={backend} memberId={m.id} photos={photos} error={photoError} reload={reloadPhotos} />
         </div>
         <BadgeCounters sim={t.receivedSim} gso={t.receivedGso} compact />
         <div className="flex flex-col">
