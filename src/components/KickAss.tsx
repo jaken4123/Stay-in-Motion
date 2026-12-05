@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-const WORDS = ["YOU", "KICK", "ASS"];
-const TOTAL_MS = 1050;
-const REDUCED_MS = 900;
+const WORDS = ["YOU", "KICKED", "ASS"];
+const TOTAL_MS = 1500;
+const REDUCED_MS = 1300;
 
 // Fixed spark vectors per letter (deterministic, no Math.random during render).
 function sparkVec(i: number, k: number) {
@@ -17,9 +17,9 @@ function prefersReducedMotion() {
 }
 
 /**
- * Full-screen "YOU KICK ASS" title card, shown once after a new run saves.
+ * Full-screen "YOU KICKED ASS" title card, shown once after a new run saves.
  * Title card slams in → finish-line stripe sweeps through → letters burst into sparks → clears.
- * ~1s, tap to skip, plain fade under Reduce Motion. No sound, no flashing.
+ * ~1.5s, tap to skip, plain fade under Reduce Motion. No sound, no flashing.
  */
 export function KickAssCelebration({ color, miles, onDone }: { color: string; miles: number; onDone: () => void }) {
   const [reduced] = useState(prefersReducedMotion);
@@ -44,7 +44,7 @@ export function KickAssCelebration({ color, miles, onDone }: { color: string; mi
   return (
     <div
       role="status"
-      aria-label={`You kick ass. ${label}. Tap to continue.`}
+      aria-label={`You kicked ass. ${label}. Tap to continue.`}
       onClick={finish}
       className={`ka-root fixed inset-0 z-[70] flex cursor-pointer select-none flex-col items-center justify-center overflow-hidden ${reduced ? "ka-reduced" : ""}`}
       style={{ "--ka": color } as CSSProperties}
