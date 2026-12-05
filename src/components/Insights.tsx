@@ -235,4 +235,3 @@ export function InsightsView({ data, today }: { data: ClubData; today: ISODate }
     </div>
   );
 }
-
