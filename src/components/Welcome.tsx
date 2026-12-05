@@ -23,7 +23,7 @@ export function Welcome({ data, backend }: { data: ClubData; backend: ClubBacken
     ["📸", "Photos", "Add a photo to any run. Location data is stripped before it leaves your phone."],
     ["👥", "Crew", "Tap anyone's face to see their profile, photos and recent runs."],
     ["🗺️", "Crew Route", "Every mile any of us runs moves the crew from Steve's to Chaz's to Jordan's to Jake's (My runs → Insights)."],
-    ["🔒", "Private by default", "Gratitude, Poop Log and Vent Room are yours alone. Feedback goes only to Jake."],
+    ["🔒", "Private by default", "Gratitude, Poop Log and Vent Room are yours alone (Me → 🔒 Private). Feedback goes only to Jake."],
   ];
   return (
     <Sheet open onClose={done} title="Welcome to the crew">

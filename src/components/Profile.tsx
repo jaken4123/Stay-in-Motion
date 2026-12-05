@@ -147,7 +147,7 @@ export function BadgeStrip({ sim, gso }: { sim: number; gso: number }) {
 }
 
 export function MeView({ data, today, backend, refresh, onAdmin, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; backend: ClubBackend; refresh: () => void; onAdmin: () => void } & Omit<PhotoProps, "backend">) {
-  const [tab, setTab] = useState<"photos" | "details">("photos");
+  const [tab, setTab] = useState<"photos" | "private" | "details">("photos");
   const me = data.members.find((m) => m.id === data.meId)!;
   const t = badgeTotals(data, me.id);
   const ws = weekStart(today);
@@ -189,7 +189,7 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       </header>
       <ProfileStats data={data} memberId={me.id} photos={photos} />
       <Segmented label="Profile view" value={tab} onChange={setTab}
-        options={[{ value: "photos", label: "Photos" }, { value: "details", label: "Goals & settings" }]} />
+        options={[{ value: "photos", label: "Photos" }, { value: "private", label: "🔒 Private" }, { value: "details", label: "Settings" }]} />
       {tab === "photos" && <>
       <ProfilePhotos data={data} backend={backend} memberId={me.id} photos={photos} error={photoError} reload={reloadPhotos} />
       <div className="flex flex-col gap-2">
@@ -197,6 +197,7 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
         <div className="text-[11px] text-muted">Sent: {t.sentSim} Stay in Motion · {t.sentGso} Get Shit On. Badges never affect miles, goals or battles.</div>
       </div>
       </>}
+      {tab === "private" && <PrivateTools club={data} backend={backend} refresh={refresh} />}
       {tab === "details" && <>
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">
@@ -214,8 +215,6 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       </section>
 
       <Inbox data={data} />
-
-      <PrivateTools club={data} backend={backend} refresh={refresh} />
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">
         <div className="label">Settings</div>
