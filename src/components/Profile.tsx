@@ -7,6 +7,7 @@ import type { ClubData, Member, Run } from "@/lib/types";
 import { BackendError, type ClubBackend, type MemberAdminStatus } from "@/lib/backend/types";
 import { BadgeCounters } from "./Home";
 import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Sheet, textTint } from "./ui";
+import { PrivateTools } from "./Private";
 
 // ---------------------------------------------------------------- My runs
 function WeeklyBars({ runs, today, color }: { runs: Run[]; today: ISODate; color: string }) {
@@ -161,6 +162,8 @@ export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubD
       </section>
 
       <Inbox data={data} />
+
+      <PrivateTools club={data} backend={backend} refresh={refresh} />
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">
         <div className="label">Settings</div>

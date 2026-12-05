@@ -2,8 +2,8 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { supabaseBrowser } from "../supabase/client";
 import { todayInClub } from "../dates";
-import type { Badge, ClubData, ClubSettings, Member, MemberPrefs, PersonalGoal, Run, TeamGoal } from "../types";
-import { BackendError, type ClubBackend, type RunInput } from "./types";
+import type { Badge, ClubData, ClubSettings, GratitudeEntry, GratitudeShare, Member, MemberPrefs, PersonalGoal, PoopEntry, PrivateData, Run, TeamGoal, VentNote } from "../types";
+import { BackendError, type ClubBackend, type GratitudeInput, type PoopInput, type PrefsPatch, type RunInput } from "./types";
 
 const num = (v: unknown) => (typeof v === "string" ? Number(v) : (v as number));
 
@@ -150,13 +150,77 @@ export class SupabaseBackend implements ClubBackend {
     if (error) fail(error, "Could not save email");
   }
 
-  async setPrefs(patch: { mute_trash_talk?: boolean; last_seen_at?: string }) {
+  async setPrefs(patch: PrefsPatch) {
     const { data: me } = await this.sb.rpc("current_member_id");
     if (!me) return;
     const { error } = await this.sb
       .from("member_prefs")
       .upsert({ member_id: me, ...patch, updated_at: new Date().toISOString() }, { onConflict: "member_id" });
     if (error) fail(error, "Could not save preferences");
+  }
+
+  async loadPrivate(): Promise<PrivateData> {
+    const sb = this.sb;
+    const [gratitude, shares, poops, vents] = await Promise.all([
+      fetchAll<GratitudeEntry>(sb, "gratitude_entries", "entry_date"),
+      fetchAll<GratitudeShare>(sb, "gratitude_shares", "shared_at"),
+      fetchAll<Record<string, unknown>>(sb, "poop_logs", "logged_at"),
+      fetchAll<VentNote>(sb, "vent_notes", "created_at"),
+    ]);
+    return {
+      gratitude,
+      shares,
+      poops: poops.map((p) => ({ ...(p as unknown as PoopEntry), est_weight: p.est_weight == null ? null : num(p.est_weight) })),
+      vents,
+    };
+  }
+
+  async saveGratitude(input: GratitudeInput, id?: string) {
+    const q = id
+      ? this.sb.from("gratitude_entries").update(input).eq("id", id)
+      : this.sb.from("gratitude_entries").insert(input);
+    const { data, error } = await q.select("*").single();
+    if (error) fail(error, "Could not save");
+    return data as GratitudeEntry;
+  }
+
+  async deleteGratitude(id: string) {
+    const { error } = await this.sb.from("gratitude_entries").delete().eq("id", id);
+    if (error) fail(error, "Could not delete");
+  }
+
+  async shareGratitude(id: string, share1: boolean, share2: boolean) {
+    const { error } = await this.sb.rpc("gratitude_share", { p_entry_id: id, p_share1: share1, p_share2: share2 });
+    if (error) fail(error, "Could not share");
+  }
+
+  async unshareGratitude(id: string) {
+    const { error } = await this.sb.rpc("gratitude_unshare", { p_entry_id: id });
+    if (error) fail(error, "Could not unshare");
+  }
+
+  async savePoop(input: PoopInput, id?: string) {
+    const q = id ? this.sb.from("poop_logs").update(input).eq("id", id) : this.sb.from("poop_logs").insert(input);
+    const { data, error } = await q.select("*").single();
+    if (error) fail(error, "Could not save");
+    const p = data as Record<string, unknown>;
+    return { ...(p as unknown as PoopEntry), est_weight: p.est_weight == null ? null : num(p.est_weight) };
+  }
+
+  async deletePoop(id: string) {
+    const { error } = await this.sb.from("poop_logs").delete().eq("id", id);
+    if (error) fail(error, "Could not delete");
+  }
+
+  async saveVent(body: string) {
+    const { data, error } = await this.sb.from("vent_notes").insert({ body }).select("*").single();
+    if (error) fail(error, "Could not save");
+    return data as VentNote;
+  }
+
+  async deleteVent(id: string) {
+    const { error } = await this.sb.from("vent_notes").delete().eq("id", id);
+    if (error) fail(error, "Could not delete");
   }
 
   subscribe(onChange: () => void, onStatus: (live: boolean) => void) {

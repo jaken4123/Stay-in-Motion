@@ -181,6 +181,77 @@ select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated
 select t.ok((select count(*) from public.member_prefs) = 0, 'prefs are private to their owner');
 reset role;
 
+-- ===== Private spaces: Gratitude, Poop Log, Vent Room =======================
+-- Chaz writes private things
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+insert into public.gratitude_entries (id, entry_date, item1, item2) values
+  ('30000000-0000-0000-0000-000000000001', current_date, 'my legs held up', 'coffee with dad');
+insert into public.gratitude_entries (id, entry_date, item1) values
+  ('30000000-0000-0000-0000-000000000002', current_date - 1, 'only one thing today');
+select t.throws($$insert into public.gratitude_entries (entry_date, item1, item2) values (current_date, '  ', '')$$, 'gratitude needs at least one item');
+insert into public.poop_logs (id, logged_at, place, est_weight, weight_unit) values
+  ('40000000-0000-0000-0000-000000000001', now(), 'Mile 4 porta-potty', 1.5, 'lb');
+select t.throws($$insert into public.poop_logs (logged_at, place, est_weight) values (now(), 'Home', 3)$$, 'poop weight needs a unit');
+insert into public.vent_notes (id, body) values ('50000000-0000-0000-0000-000000000001', 'the treadmill ate my run');
+update public.member_prefs set poop_log_enabled = true, vent_room_enabled = true, vent_room_name = 'Daniel''s Drawer';
+select t.ok((select count(*) from public.gratitude_entries) = 2, 'owner reads own gratitude');
+select t.ok((select count(*) from public.poop_logs) = 1, 'owner reads own poop log');
+select t.ok((select count(*) from public.vent_notes) = 1, 'owner reads own vent notes');
+select t.ok((select vent_room_name from public.member_prefs) = 'Daniel''s Drawer', 'owner sets vent room nickname');
+-- share only item 2 of entry 1
+select public.gratitude_share('30000000-0000-0000-0000-000000000001', false, true);
+select t.ok((select text1 is null and text2 = 'coffee with dad' from public.gratitude_shares where entry_id = '30000000-0000-0000-0000-000000000001'), 'share copies only the selected item');
+select t.throws($$insert into public.gratitude_shares (entry_id, member_id, entry_date, share1, share2, text1) select '30000000-0000-0000-0000-000000000002', member_id, current_date, true, false, 'x' from public.gratitude_entries limit 1$$, 'cannot write shares directly');
+select t.throws($$update public.poop_logs set member_id = (select id from public.members where slug='jake')$$, 'cannot re-point a poop entry to someone else');
+reset role;
+
+-- Jake (another crew member) sees none of it, except the one shared item
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.ok((select count(*) from public.gratitude_entries) = 0, 'crew cannot read others'' gratitude');
+select t.ok((select count(*) from public.poop_logs) = 0, 'crew cannot read others'' poop log');
+select t.ok((select count(*) from public.vent_notes) = 0, 'crew cannot read others'' vent notes');
+select t.ok((select count(*) from public.member_prefs) = 0, 'crew cannot see whether poop log / vent room is on');
+select t.ok((select count(*) from public.gratitude_shares) = 1 and (select text1 is null from public.gratitude_shares), 'crew sees only the shared item');
+select t.ok(t.rows($$update public.gratitude_entries set item1 = 'hacked'$$) = 0, 'crew cannot edit others'' gratitude');
+select t.ok(t.rows($$delete from public.poop_logs$$) = 0, 'crew cannot delete others'' poop log');
+select t.ok(t.rows($$delete from public.vent_notes$$) = 0, 'crew cannot delete others'' vent notes');
+select t.throws($$select public.gratitude_share('30000000-0000-0000-0000-000000000002', true, true)$$, 'crew cannot share someone else''s entry');
+select public.gratitude_unshare('30000000-0000-0000-0000-000000000001');
+select t.ok((select count(*) from public.gratitude_shares) = 1, 'crew cannot unshare someone else''s entry');
+select t.ok((select count(*) from public.gratitude_entries where id = '30000000-0000-0000-0000-000000000001') = 0, 'guessing an entry id reveals nothing');
+select t.throws($$insert into public.vent_notes (member_id, body) select id, 'framed' from public.members where slug='chaz'$$, 'cannot write into someone else''s vent room');
+reset role;
+
+-- Stranger and anonymous see nothing
+select t.as_user('00000000-0000-0000-0000-0000000000ee'); set role authenticated;
+select t.ok((select count(*) from public.gratitude_shares) = 0, 'stranger cannot read shared gratitude');
+select t.ok((select count(*) from public.poop_logs) + (select count(*) from public.vent_notes) + (select count(*) from public.gratitude_entries) = 0, 'stranger reads no private data');
+select t.throws($$insert into public.vent_notes (body) values ('hi')$$, 'stranger cannot write a vent note');
+reset role;
+set role anon;
+select t.throws('select * from public.gratitude_shares', 'anon cannot read shared gratitude');
+select t.throws('select * from public.vent_notes', 'anon cannot read vent notes');
+select t.throws('select * from public.poop_logs', 'anon cannot read poop log');
+reset role;
+
+-- Owner edits, unshares, deletes; turning features off keeps history
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+update public.gratitude_entries set item2 = 'coffee with mom' where id = '30000000-0000-0000-0000-000000000001';
+select t.ok((select text2 from public.gratitude_shares where entry_id = '30000000-0000-0000-0000-000000000001') = 'coffee with mom', 'editing a shared entry updates the shared copy');
+update public.gratitude_entries set item2 = '' where id = '30000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from public.gratitude_shares) = 0, 'clearing the only shared item unshares it');
+select public.gratitude_share('30000000-0000-0000-0000-000000000001', true, false);
+select public.gratitude_unshare('30000000-0000-0000-0000-000000000001');
+select t.ok((select count(*) from public.gratitude_shares) = 0, 'owner can unshare');
+update public.member_prefs set poop_log_enabled = false, vent_room_enabled = false;
+select t.ok((select count(*) from public.poop_logs) = 1 and (select count(*) from public.vent_notes) = 1, 'turning features off keeps history');
+delete from public.vent_notes where id = '50000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from public.vent_notes) = 0, 'owner can delete a vent note');
+select public.gratitude_share('30000000-0000-0000-0000-000000000002', true, false);
+delete from public.gratitude_entries where id = '30000000-0000-0000-0000-000000000002';
+select t.ok((select count(*) from public.gratitude_shares) = 0, 'deleting an entry removes its share');
+reset role;
+
 -- ===== Hook =================================================================
 select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
 select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');

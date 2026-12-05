@@ -1,5 +1,5 @@
 import type { ISODate } from "../dates";
-import type { BadgeKind, ClubData, ClubSettings, Member, Run } from "../types";
+import type { BadgeKind, ClubData, ClubSettings, GratitudeEntry, Member, MemberPrefs, PoopEntry, PrivateData, Run, VentNote, WeightUnit } from "../types";
 
 export type RunInput = {
   client_id: string;
@@ -15,6 +15,10 @@ export type BadgeInput = {
   wording: string;
   recipient_id: string;
 };
+
+export type GratitudeInput = { entry_date: ISODate; item1: string; item2: string };
+export type PoopInput = { logged_at: string; place: string; est_weight: number | null; weight_unit: WeightUnit | null };
+export type PrefsPatch = Partial<Pick<MemberPrefs, "mute_trash_talk" | "last_seen_at" | "poop_log_enabled" | "vent_room_enabled" | "vent_room_name">>;
 
 export type MemberAdminStatus = { member_id: string; email_masked: string | null; linked: boolean };
 
@@ -43,7 +47,18 @@ export interface ClubBackend {
   updateMember(id: string, patch: Partial<Pick<Member, "active" | "display_name" | "short_name">>): Promise<void>;
   memberStatus(): Promise<MemberAdminStatus[]>;
   setMemberEmail(memberId: string, email: string): Promise<void>;
-  setPrefs(patch: { mute_trash_talk?: boolean; last_seen_at?: string }): Promise<void>;
+  setPrefs(patch: PrefsPatch): Promise<void>;
+  /** Owner-only data (gratitude, poop log, vent notes) + the crew's shared gratitude. */
+  loadPrivate(): Promise<PrivateData>;
+  saveGratitude(input: GratitudeInput, id?: string): Promise<GratitudeEntry>;
+  deleteGratitude(id: string): Promise<void>;
+  /** Shares only the chosen items; both false = unshare. */
+  shareGratitude(id: string, share1: boolean, share2: boolean): Promise<void>;
+  unshareGratitude(id: string): Promise<void>;
+  savePoop(input: PoopInput, id?: string): Promise<PoopEntry>;
+  deletePoop(id: string): Promise<void>;
+  saveVent(body: string): Promise<VentNote>;
+  deleteVent(id: string): Promise<void>;
   /** Live updates from other phones. Returns an unsubscribe function. */
   subscribe(onChange: () => void, onStatus: (live: boolean) => void): () => void;
   signOut(): Promise<void>;

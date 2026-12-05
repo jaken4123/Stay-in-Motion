@@ -2,8 +2,8 @@
 // no network. Used by `npm run dev:demo` and /preview, never in production.
 
 import { type ISODate, addDays, weekStart, zonedMidnight } from "../dates";
-import type { Badge, ClubData, Member, PersonalGoal, Run } from "../types";
-import { BackendError, type BadgeInput, type ClubBackend, type MemberAdminStatus, type RunInput } from "./types";
+import type { Badge, ClubData, GratitudeEntry, Member, PersonalGoal, PoopEntry, PrivateData, Run, VentNote } from "../types";
+import { BackendError, type BadgeInput, type ClubBackend, type GratitudeInput, type MemberAdminStatus, type PoopInput, type PrefsPatch, type RunInput } from "./types";
 
 export type DemoScenario = "empty" | "midweek" | "goal" | "complete";
 
@@ -222,9 +222,107 @@ export class DemoBackend implements ClubBackend {
     await wait(200);
   }
 
-  async setPrefs(patch: { mute_trash_talk?: boolean; last_seen_at?: string }) {
+  async setPrefs(patch: PrefsPatch) {
     const p = this.data.prefs ?? { member_id: this.me(), mute_trash_talk: false, last_seen_at: null };
     this.data.prefs = { ...p, ...patch };
+  }
+
+  // ---- Private spaces (owner-only; the demo plays Jake) ----
+  private priv: PrivateData = {
+    gratitude: [],
+    shares: [{ entry_id: "demo-g-chaz", member_id: "demo-chaz", entry_date: "2026-12-02", share1: true, share2: false, text1: "Dad came to watch my long run", text2: null, shared_at: "2026-12-02T23:00:00.000Z" }],
+    poops: [],
+    vents: [],
+  };
+
+  private failHook() {
+    const w = typeof window !== "undefined" ? (window as unknown as { __demoFailNextSave?: boolean }) : null;
+    if (w?.__demoFailNextSave) { w.__demoFailNextSave = false; throw new BackendError("Server error. Nothing was saved — retry.", true); }
+  }
+
+  async loadPrivate() {
+    await wait(150);
+    const me = this.me();
+    return clone({ ...this.priv, gratitude: this.priv.gratitude.filter((g) => g.member_id === me), poops: this.priv.poops.filter((p) => p.member_id === me), vents: this.priv.vents.filter((v) => v.member_id === me) });
+  }
+
+  async saveGratitude(input: GratitudeInput, id?: string) {
+    await wait(150);
+    this.failHook();
+    if (!input.item1.trim() && !input.item2.trim()) throw new BackendError("Write at least one thing.", false);
+    const now = new Date().toISOString();
+    let e: GratitudeEntry | undefined;
+    if (id) {
+      e = this.priv.gratitude.find((g) => g.id === id && g.member_id === this.me());
+      if (!e) throw new BackendError("You don't have permission to do that.", false);
+      Object.assign(e, input, { updated_at: now });
+      const s = this.priv.shares.find((x) => x.entry_id === id);
+      if (s) {
+        const s1 = s.share1 && !!e.item1.trim(), s2 = s.share2 && !!e.item2.trim();
+        if (!s1 && !s2) this.priv.shares = this.priv.shares.filter((x) => x !== s);
+        else Object.assign(s, { share1: s1, share2: s2, text1: s1 ? e.item1 : null, text2: s2 ? e.item2 : null, entry_date: e.entry_date });
+      }
+    } else {
+      e = { ...input, id: `demo-g-${++this.seq}`, member_id: this.me(), created_at: now, updated_at: now };
+      this.priv.gratitude.push(e);
+    }
+    return clone(e);
+  }
+
+  async deleteGratitude(id: string) {
+    await wait(120);
+    this.priv.gratitude = this.priv.gratitude.filter((g) => !(g.id === id && g.member_id === this.me()));
+    this.priv.shares = this.priv.shares.filter((s) => s.entry_id !== id || s.member_id !== this.me());
+  }
+
+  async shareGratitude(id: string, share1: boolean, share2: boolean) {
+    await wait(120);
+    const e = this.priv.gratitude.find((g) => g.id === id && g.member_id === this.me());
+    if (!e) throw new BackendError("You don't have permission to do that.", false);
+    const s1 = share1 && !!e.item1.trim(), s2 = share2 && !!e.item2.trim();
+    this.priv.shares = this.priv.shares.filter((s) => s.entry_id !== id);
+    if (s1 || s2) this.priv.shares.push({ entry_id: id, member_id: e.member_id, entry_date: e.entry_date, share1: s1, share2: s2, text1: s1 ? e.item1 : null, text2: s2 ? e.item2 : null, shared_at: new Date().toISOString() });
+  }
+
+  async unshareGratitude(id: string) {
+    await wait(120);
+    this.priv.shares = this.priv.shares.filter((s) => !(s.entry_id === id && s.member_id === this.me()));
+  }
+
+  async savePoop(input: PoopInput, id?: string) {
+    await wait(150);
+    this.failHook();
+    if ((input.est_weight == null) !== (input.weight_unit == null)) throw new BackendError("Pick a unit for the weight.", false);
+    const now = new Date().toISOString();
+    let p: PoopEntry | undefined;
+    if (id) {
+      p = this.priv.poops.find((x) => x.id === id && x.member_id === this.me());
+      if (!p) throw new BackendError("You don't have permission to do that.", false);
+      Object.assign(p, input, { updated_at: now });
+    } else {
+      p = { ...input, id: `demo-p-${++this.seq}`, member_id: this.me(), created_at: now, updated_at: now };
+      this.priv.poops.push(p);
+    }
+    return clone(p);
+  }
+
+  async deletePoop(id: string) {
+    await wait(120);
+    this.priv.poops = this.priv.poops.filter((p) => !(p.id === id && p.member_id === this.me()));
+  }
+
+  async saveVent(body: string) {
+    await wait(150);
+    this.failHook();
+    if (!body.trim()) throw new BackendError("Nothing to save.", false);
+    const v: VentNote = { id: `demo-v-${++this.seq}`, member_id: this.me(), body, created_at: new Date().toISOString() };
+    this.priv.vents.push(v);
+    return clone(v);
+  }
+
+  async deleteVent(id: string) {
+    await wait(120);
+    this.priv.vents = this.priv.vents.filter((v) => !(v.id === id && v.member_id === this.me()));
   }
 
   subscribe(onChange: () => void, onStatus: (live: boolean) => void) {

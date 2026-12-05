@@ -59,6 +59,55 @@ export type MemberPrefs = {
   member_id: string;
   mute_trash_talk: boolean;
   last_seen_at: string | null;
+  /** Private toggles: only the owner can ever read these. */
+  poop_log_enabled?: boolean;
+  vent_room_enabled?: boolean;
+  vent_room_name?: string | null;
+};
+
+export type GratitudeEntry = {
+  id: string;
+  member_id: string;
+  entry_date: ISODate;
+  item1: string;
+  item2: string;
+  created_at: string;
+  updated_at: string;
+};
+
+/** What the crew sees: only the items the author chose to share. */
+export type GratitudeShare = {
+  entry_id: string;
+  member_id: string;
+  entry_date: ISODate;
+  share1: boolean;
+  share2: boolean;
+  text1: string | null;
+  text2: string | null;
+  shared_at: string;
+};
+
+export type WeightUnit = "oz" | "lb" | "g" | "kg";
+
+export type PoopEntry = {
+  id: string;
+  member_id: string;
+  logged_at: string; // ISO timestamp
+  place: string;
+  est_weight: number | null;
+  weight_unit: WeightUnit | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type VentNote = { id: string; member_id: string; body: string; created_at: string };
+
+/** Loaded on demand (not with the dashboard) so the run logger stays fast. */
+export type PrivateData = {
+  gratitude: GratitudeEntry[];
+  shares: GratitudeShare[];
+  poops: PoopEntry[];
+  vents: VentNote[];
 };
 
 export type ClubData = {

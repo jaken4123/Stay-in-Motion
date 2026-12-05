@@ -11,8 +11,9 @@ import { EnergySheet, RunFormSheet } from "./LogRun";
 import { AdminSheet, MeView, RunnerSheet, RunsView } from "./Profile";
 import { Notice, Skeleton } from "./ui";
 import { KickAssCelebration } from "./KickAss";
+import { GratitudeView } from "./Private";
 
-type Tab = "home" | "battles" | "runs" | "me";
+type Tab = "home" | "battles" | "gratitude" | "runs" | "me";
 
 function LoadingScreen() {
   return (
@@ -29,6 +30,7 @@ function LoadingScreen() {
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Home" },
   { id: "battles", label: "Battles" },
+  { id: "gratitude", label: "Gratitude" },
   { id: "runs", label: "My runs" },
   { id: "me", label: "Me" },
 ];
@@ -177,6 +179,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
                 nav={{ openBattle: (b) => setBattleKey({ ws: b.weekStart, aId: b.a.member.id }), openRunner: setRunnerId, openLog, goMe: () => setTab("me") }} />
             )}
             {tab === "battles" && <BattlesView data={data} today={today} onOpen={(b) => setBattleKey({ ws: b.weekStart, aId: b.a.member.id })} />}
+            {tab === "gratitude" && <GratitudeView club={data} backend={backend} today={today} />}
             {tab === "runs" && (
               <RunsView data={data} today={today}
                 onEdit={(r) => { setEditing(r); setLogKey((k) => k + 1); setLogOpen(true); }}
@@ -218,7 +221,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
               Log Run
             </button>
           </div>
-          <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
+          <nav aria-label="Main" className="grid grid-cols-5 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
             {TABS.map((t) => (
               <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined}
                 className={`h-14 border-t-2 text-[12px] ${tab === t.id ? "font-semibold text-fg" : "border-transparent text-muted"}`}
