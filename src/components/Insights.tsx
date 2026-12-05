@@ -2,9 +2,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { type ISODate, DOW_LETTERS, DOW_NAMES, fmtLong, fmtShort, fmtWeekRange } from "@/lib/dates";
 import { formatPace } from "@/lib/stats";
-import { quilt, records, rhythm, roadTrip, ROUTE_66, ROUTE_LENGTH, shares } from "@/lib/insights";
+import { LEGS, quilt, records, rhythm, roadTrip, ROUTE_LENGTH, shares } from "@/lib/insights";
+import { CrewMap } from "./CrewMap";
 import type { ClubData } from "@/lib/types";
-import { textTint } from "./ui";
+import { Avatar, textTint } from "./ui";
 
 const fmtMi = (n: number) => (n >= 100 ? n.toFixed(0) : n.toFixed(1));
 
@@ -20,48 +21,25 @@ function Card({ title, sub, children }: { title: string; sub?: string; children:
   );
 }
 
-// ───────────────────────── 1. The Road Trip ─────────────────────────
-function RoadTrip({ data }: { data: ClubData }) {
+// ───────────────────────── 1. The Crew Route ─────────────────────────
+function CrewRoute({ data }: { data: ClubData }) {
   const total = useMemo(() => data.runs.reduce((a, r) => a + r.distance_mi, 0), [data.runs]);
   const t = roadTrip(total);
   const crew = shares(data.runs, [...data.members].sort((a, b) => a.rotation_slot - b.rotation_slot));
-  const W = 340, H = 168, P = 12;
-  const X = (x: number) => P + x * (W - 2 * P);
-  const Y = (y: number) => P + y * (H - 2 * P);
-  const done = [...ROUTE_66.slice(0, t.passedIndex + 1).map((s) => [X(s.x), Y(s.y)]), [X(t.pos.x), Y(t.pos.y)]];
-  const path = (pts: number[][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
-  const gid = "rt-grad";
+  const bySlug = (slug: string) => data.members.find((m) => m.slug === slug);
+  const nick = (slug: string) => (slug === "stephen" ? "Steve" : bySlug(slug)?.short_name ?? slug);
   return (
-    <Card title="THE ROAD TRIP" sub={`Route 66 · ${ROUTE_LENGTH.toLocaleString()} mi${t.lap > 1 ? ` · lap ${t.lap}` : ""}`}>
+    <Card title="THE CREW ROUTE" sub={`Fort Smith → Coppell · ${ROUTE_LENGTH} mi${t.lap > 1 ? ` · lap ${t.lap}` : ""}`}>
       <p className="text-[13px] text-sub">
-        Every mile the crew logs drives us down Route 66, Chicago to the Santa Monica Pier.
+        Every mile any of us logs moves the whole crew along the real roads from Steve&apos;s to Chaz&apos;s to Jordan&apos;s to Jake&apos;s, including the Razorback Greenway.
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img"
-        aria-label={`Crew has covered ${fmtMi(total)} miles: past ${t.last.name}${t.next ? `, ${fmtMi(t.toNext)} miles to ${t.next.name}` : ""}.`}>
-        <defs>
-          <linearGradient id={gid} x1="1" x2="0" y1="0" y2="0">
-            {crew.map((c, i) => <stop key={c.member.id} offset={`${(i / Math.max(1, crew.length - 1)) * 100}%`} stopColor={c.member.color} />)}
-          </linearGradient>
-        </defs>
-        <path d={path(ROUTE_66.map((s) => [X(s.x), Y(s.y)]))} fill="none" stroke="#2A3342" strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-        <path d={path(ROUTE_66.map((s) => [X(s.x), Y(s.y)]))} fill="none" stroke="#56627A" strokeWidth={1} strokeDasharray="3 5" />
-        <path d={path(done)} fill="none" stroke={`url(#${gid})`} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" />
-        {ROUTE_66.map((s, i) => (
-          <g key={s.name}>
-            <circle cx={X(s.x)} cy={Y(s.y)} r={i <= t.passedIndex ? 3.2 : 2.6} fill={i <= t.passedIndex ? "#F8FAFC" : "#090D14"} stroke="#8B93A1" strokeWidth={1}>
-              <title>{`${s.name} · mile ${s.mi}`}</title>
-            </circle>
-          </g>
-        ))}
-        <text x={X(ROUTE_66[0].x)} y={Y(ROUTE_66[0].y) - 8} textAnchor="end" fontSize={9} fill="#8B93A1">Chicago</text>
-        <text x={X(ROUTE_66[ROUTE_66.length - 1].x)} y={Y(ROUTE_66[ROUTE_66.length - 1].y) + 14} textAnchor="start" fontSize={9} fill="#8B93A1">Santa Monica</text>
-        <circle cx={X(t.pos.x)} cy={Y(t.pos.y)} r={7} fill="#F8FAFC" opacity={0.18} />
-        <circle cx={X(t.pos.x)} cy={Y(t.pos.y)} r={4.2} fill="#F8FAFC" stroke="#090D14" strokeWidth={1.5} />
-      </svg>
+      <div className="-mx-5 overflow-hidden border-y border-line">
+        <CrewMap totalMiles={total} members={data.members} />
+      </div>
       <div className="flex items-end justify-between gap-3">
         <div>
           <div className="num text-[40px] font-semibold leading-none">{fmtMi(t.into)}<span className="ml-1 text-[16px] text-muted">mi</span></div>
-          <div className="mt-1 text-[12px] text-muted">{t.lap > 1 ? `lap ${t.lap} · ` : ""}{Math.round(t.pct * 100)}% of the way</div>
+          <div className="mt-1 text-[12px] text-muted">{t.lap > 1 ? `lap ${t.lap} · ` : ""}{Math.round(t.pct * 100)}% of the route · Leg {t.leg.n}</div>
         </div>
         <div className="text-right text-[13px]">
           <div className="text-muted">Passed</div>
@@ -69,6 +47,32 @@ function RoadTrip({ data }: { data: ClubData }) {
           {t.next && <div className="mt-1 text-[12px] text-muted">{fmtMi(t.toNext)} mi to <span className="text-sub">{t.next.name}</span></div>}
         </div>
       </div>
+      <ol className="flex flex-col gap-2" aria-label="Legs">
+        {LEGS.map((l) => {
+          const p = Math.max(0, Math.min(1, (t.into - l.start) / (l.end - l.start)));
+          const a = bySlug(l.fromHome), b = bySlug(l.toHome);
+          return (
+            <li key={l.n} className={`flex flex-col gap-2 rounded-[14px] border px-3 py-2.5 ${p > 0 && p < 1 ? "border-line-2 bg-white/[0.02]" : "border-line"}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-[.18em] text-muted">Leg {l.n}</span>
+                <span className={`text-[12px] font-semibold ${p >= 1 ? "text-emerald-300" : p > 0 ? "text-fg" : "text-muted"}`}>{p >= 1 ? "✓ Done" : p > 0 ? `${Math.round(p * 100)}%` : "Up next"}</span>
+              </div>
+              <div className="flex items-center gap-2 text-[14px]">
+                {a && <Avatar m={a} size={22} />}
+                <span style={{ color: a ? textTint(a.color) : undefined }}>{nick(l.fromHome)}&apos;s</span>
+                <span className="text-muted">→</span>
+                {b && <Avatar m={b} size={22} />}
+                <span style={{ color: b ? textTint(b.color) : undefined }}>{nick(l.toHome)}&apos;s</span>
+                <span className="ml-auto text-[12px] text-muted">{l.end - l.start} mi</span>
+              </div>
+              <div className="text-[11px] text-muted">{l.from} → {l.to} · {l.via}</div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                <div className="h-full rounded-full" style={{ width: `${p * 100}%`, background: `linear-gradient(90deg, ${a?.color ?? "#fff"}, ${b?.color ?? "#fff"})` }} />
+              </div>
+            </li>
+          );
+        })}
+      </ol>
       <div className="flex h-2 w-full overflow-hidden rounded-full bg-line" role="img" aria-label={crew.map((c) => `${c.member.short_name} ${fmtMi(c.miles)} mi`).join(", ")}>
         {crew.map((c) => <div key={c.member.id} style={{ width: `${c.share * 100}%`, background: c.member.color }} />)}
       </div>
@@ -229,7 +233,7 @@ function Rec({ label, value, sub, color }: { label: string; value: string; sub: 
 export function InsightsView({ data, today }: { data: ClubData; today: ISODate }) {
   return (
     <div className="flex flex-col gap-6">
-      <RoadTrip data={data} />
+      <CrewRoute data={data} />
       <CrewQuilt data={data} today={today} />
       <RunDNA data={data} today={today} />
     </div>

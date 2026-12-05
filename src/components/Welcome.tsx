@@ -22,7 +22,7 @@ export function Welcome({ data, backend }: { data: ClubData; backend: ClubBacken
     ["🏃", "Log Run", "Miles + time after every run. You'll get a YOU KICKED ASS moment, then can send the crew some energy."],
     ["📸", "Photos", "Add a photo to any run. Location data is stripped before it leaves your phone."],
     ["👥", "Crew", "Tap anyone's face to see their profile, photos and recent runs."],
-    ["🛣️", "Road Trip", "Every mile we run drives us down Route 66 together (My runs → Insights)."],
+    ["🗺️", "Crew Route", "Every mile any of us runs moves the crew from Steve's to Chaz's to Jordan's to Jake's (My runs → Insights)."],
     ["🔒", "Private by default", "Gratitude, Poop Log and Vent Room are yours alone. Feedback goes only to Jake."],
   ];
   return (

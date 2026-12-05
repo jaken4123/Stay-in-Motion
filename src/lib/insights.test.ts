@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { quilt, records, rhythm, roadTrip, ROUTE_LENGTH, shares } from "./insights.ts";
+import { LEGS, quilt, records, rhythm, roadTrip, ROUTE, ROUTE_LENGTH, shares } from "./insights.ts";
 import type { Member, Run } from "./types.ts";
 
 let n = 0;
@@ -22,16 +22,28 @@ test("quilt: weeks run Mon→Sun, splits miles by runner, marks future days", ()
   assert.equal(q.maxMemberDay, 5, "runs outside the window are ignored");
 });
 
-test("road trip: stops, next stop, laps", () => {
+test("crew route: home to home, legs, laps", () => {
   const start = roadTrip(0);
-  assert.equal(start.last.name, "Chicago");
-  assert.equal(start.next?.name, "Springfield, IL");
-  const stl = roadTrip(310);
-  assert.equal(stl.last.name, "St. Louis");
-  assert.equal(stl.toNext, 205);
-  const lap2 = roadTrip(ROUTE_LENGTH + 50);
+  assert.equal(start.last.name, "Fort Smith");
+  assert.equal(start.last.home, "stephen");
+  assert.equal(start.leg.n, 1);
+  const gw = roadTrip(60);
+  assert.equal(gw.last.name, "Fayetteville");
+  assert.ok(gw.last.greenway, "Fayetteville is on the Greenway");
+  const benton = roadTrip(90);
+  assert.equal(benton.last.home, "chaz");
+  assert.equal(benton.leg.n, 2);
+  const tulsa = roadTrip(205);
+  assert.equal(tulsa.last.name, "Tulsa");
+  assert.equal(tulsa.leg.n, 3);
+  assert.equal(tulsa.next?.name, "Okmulgee");
+  assert.equal(roadTrip(ROUTE_LENGTH - 1).next?.home, "jake");
+  const lap2 = roadTrip(ROUTE_LENGTH + 20);
   assert.equal(lap2.lap, 2);
-  assert.equal(lap2.into, 50);
+  assert.equal(lap2.into, 20);
+  // stops are in order, legs line up with the homes
+  for (let i = 1; i < ROUTE.length; i++) assert.ok(ROUTE[i].mi > ROUTE[i - 1].mi, `${ROUTE[i].name} after ${ROUTE[i - 1].name}`);
+  for (const l of LEGS) assert.ok(ROUTE.some((s) => s.mi === l.end && s.home === l.toHome), `leg ${l.n} ends at a home`);
 });
 
 test("shares add up to the crew total", () => {

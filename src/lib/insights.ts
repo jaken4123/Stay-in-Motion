@@ -32,36 +32,73 @@ export function quilt(runs: Run[], today: ISODate, weeks = 26): { weeks: QuiltDa
   return { weeks: out, maxMemberDay, first };
 }
 
-// ───────────── Road trip: the crew's combined miles, driven down Route 66.
-// Cumulative mileages are approximate road distances from Chicago.
-export type Stop = { name: string; mi: number; x: number; y: number };
-export const ROUTE_66: Stop[] = [
-  { name: "Chicago", mi: 0, x: 0.97, y: 0.18 },
-  { name: "Springfield, IL", mi: 200, x: 0.9, y: 0.34 },
-  { name: "St. Louis", mi: 300, x: 0.86, y: 0.42 },
-  { name: "Springfield, MO", mi: 515, x: 0.76, y: 0.52 },
-  { name: "Tulsa", mi: 695, x: 0.66, y: 0.6 },
-  { name: "Oklahoma City", mi: 800, x: 0.6, y: 0.66 },
-  { name: "Amarillo", mi: 1060, x: 0.47, y: 0.7 },
-  { name: "Albuquerque", mi: 1345, x: 0.33, y: 0.68 },
-  { name: "Flagstaff", mi: 1670, x: 0.2, y: 0.62 },
-  { name: "Kingman", mi: 1820, x: 0.12, y: 0.6 },
-  { name: "Barstow", mi: 2140, x: 0.07, y: 0.72 },
-  { name: "Santa Monica Pier", mi: 2450, x: 0.02, y: 0.8 },
+// ───────────── The Crew Route: home to home to home to home.
+// Steve's (Fort Smith) → Chaz's (Bentonville) → Jordan's (Tulsa) → Jake's (Coppell).
+// Leg 1 runs I-49 to Fayetteville, then the Razorback Regional Greenway (Mile 0 at
+// Kessler Mountain) north into Bentonville. Leg 2 heads west on US-412 / the Cherokee
+// Turnpike. Leg 3 runs US-75 / US-69 down through Oklahoma, over the Red River into Texas.
+// Leg totals follow published driving distances (~57 mi Fort Smith–Fayetteville,
+// ~116 mi Bentonville–Tulsa, ~257 mi Tulsa–Coppell); in-between stops are approximate.
+export type Stop = {
+  name: string;
+  mi: number;            // cumulative miles from Fort Smith
+  lat: number;
+  lon: number;
+  leg: 1 | 2 | 3;
+  home?: "stephen" | "chaz" | "jordan" | "jake";
+  greenway?: boolean;    // on the Razorback Regional Greenway
+  note?: string;         // shown on the postcard
+  label?: boolean;       // label it on the big map
+};
+
+export const ROUTE: Stop[] = [
+  { name: "Fort Smith", mi: 0, lat: 35.3859, lon: -94.3985, leg: 1, home: "stephen", label: true, note: "Steve's place. Where it all starts, right on the Arkansas River." },
+  { name: "Alma", mi: 15, lat: 35.4776, lon: -94.2219, leg: 1, note: "Spinach Capital of the World. Turn north onto I-49." },
+  { name: "Mountainburg", mi: 28, lat: 35.6365, lon: -94.1693, leg: 1, note: "Climbing into the Boston Mountains." },
+  { name: "Bobby Hopper Tunnel", mi: 36, lat: 35.7700, lon: -94.1540, leg: 1, label: true, note: "Straight through the mountain — Arkansas' only highway tunnel." },
+  { name: "West Fork", mi: 48, lat: 35.9245, lon: -94.1885, leg: 1, note: "Out of the mountains, down into the White River valley." },
+  { name: "Greenway Mile 0", mi: 55, lat: 36.0297, lon: -94.2093, leg: 1, greenway: true, label: true, note: "Kessler Mountain, Fayetteville. Off the highway and onto the Razorback Greenway." },
+  { name: "Fayetteville", mi: 59, lat: 36.0687, lon: -94.1724, leg: 1, greenway: true, label: true, note: "Past Old Main and the University of Arkansas. Woo Pig." },
+  { name: "Springdale", mi: 70, lat: 36.1867, lon: -94.1288, leg: 1, greenway: true, note: "Along Spring Creek, past the Shiloh Museum of Ozark History." },
+  { name: "Lowell", mi: 76, lat: 36.2554, lon: -94.1308, leg: 1, greenway: true, note: "Halfway up the Greenway." },
+  { name: "Rogers", mi: 81, lat: 36.3320, lon: -94.1185, leg: 1, greenway: true, label: true, note: "Through Lake Atalanta and the Railyard." },
+  { name: "Bentonville", mi: 89, lat: 36.3826, lon: -94.2027, leg: 2, home: "chaz", greenway: true, label: true, note: "Chaz's place. Crystal Bridges, the Square — Leg 1 done." },
+  { name: "Siloam Springs", mi: 117, lat: 36.1881, lon: -94.5405, leg: 2, note: "Last stop in Arkansas." },
+  { name: "Oklahoma line", mi: 119, lat: 36.1868, lon: -94.6170, leg: 2, label: true, note: "Welcome to Oklahoma. Cherokee Nation country." },
+  { name: "Cherokee Turnpike", mi: 151, lat: 36.2009, lon: -95.1680, leg: 2, note: "Rolling west through the Grand River hills." },
+  { name: "Chouteau", mi: 162, lat: 36.1856, lon: -95.3430, leg: 2, note: "Oldest town in Oklahoma." },
+  { name: "Catoosa", mi: 188, lat: 36.1890, lon: -95.7458, leg: 2, note: "Say hi to the Blue Whale of Catoosa." },
+  { name: "Tulsa", mi: 205, lat: 36.1540, lon: -95.9928, leg: 3, home: "jordan", label: true, note: "Jordan's place. The River Parks trails — Leg 2 done." },
+  { name: "Okmulgee", mi: 243, lat: 35.6234, lon: -95.9605, leg: 3, note: "South on US-75." },
+  { name: "Henryetta", mi: 257, lat: 35.4398, lon: -95.9819, leg: 3, note: "Lake Eufaula off to the east." },
+  { name: "McAlester", mi: 295, lat: 34.9334, lon: -95.7697, leg: 3, label: true, note: "Halfway down Oklahoma on US-69." },
+  { name: "Atoka", mi: 333, lat: 34.3859, lon: -96.1283, leg: 3, note: "Into the Choctaw Nation." },
+  { name: "Durant", mi: 357, lat: 33.9940, lon: -96.3708, leg: 3, note: "Lake Texoma's backyard." },
+  { name: "Red River", mi: 370, lat: 33.8000, lon: -96.5600, leg: 3, label: true, note: "Cross the Red River. Welcome to Texas." },
+  { name: "Sherman", mi: 381, lat: 33.6357, lon: -96.6089, leg: 3, note: "First Texas town of the run." },
+  { name: "McKinney", mi: 418, lat: 33.1972, lon: -96.6398, leg: 3, note: "Into the Metroplex." },
+  { name: "Plano", mi: 431, lat: 33.0198, lon: -96.6989, leg: 3, note: "West across the north side of Dallas." },
+  { name: "Coppell", mi: 462, lat: 32.9546, lon: -97.0150, leg: 3, home: "jake", label: true, note: "Jake's place. The whole crew route — done." },
 ];
-export const ROUTE_LENGTH = ROUTE_66[ROUTE_66.length - 1].mi;
+export const ROUTE_LENGTH = ROUTE[ROUTE.length - 1].mi;
+export const LEGS = [
+  { n: 1 as const, from: "Fort Smith", to: "Bentonville", fromHome: "stephen", toHome: "chaz", start: 0, end: 89, via: "I-49 + Razorback Greenway" },
+  { n: 2 as const, from: "Bentonville", to: "Tulsa", fromHome: "chaz", toHome: "jordan", start: 89, end: 205, via: "US-412 + Cherokee Turnpike" },
+  { n: 3 as const, from: "Tulsa", to: "Coppell", fromHome: "jordan", toHome: "jake", start: 205, end: 462, via: "US-75 + US-69, over the Red River" },
+];
 
 export function roadTrip(totalMiles: number) {
   const total = Math.max(0, totalMiles);
   const lap = Math.floor(total / ROUTE_LENGTH) + 1;
   const into = total - (lap - 1) * ROUTE_LENGTH;
   let i = 0;
-  while (i < ROUTE_66.length - 1 && ROUTE_66[i + 1].mi <= into) i++;
-  const last = ROUTE_66[i];
-  const next = i < ROUTE_66.length - 1 ? ROUTE_66[i + 1] : null;
+  while (i < ROUTE.length - 1 && ROUTE[i + 1].mi <= into) i++;
+  const last = ROUTE[i];
+  const next = i < ROUTE.length - 1 ? ROUTE[i + 1] : null;
   const seg = next ? (into - last.mi) / (next.mi - last.mi) : 1;
-  const pos = next ? { x: last.x + (next.x - last.x) * seg, y: last.y + (next.y - last.y) * seg } : { x: last.x, y: last.y };
-  return { lap, into: round2(into), pct: into / ROUTE_LENGTH, last, next, toNext: next ? round2(next.mi - into) : 0, pos, passedIndex: i };
+  const pos = next ? { lat: last.lat + (next.lat - last.lat) * seg, lon: last.lon + (next.lon - last.lon) * seg } : { lat: last.lat, lon: last.lon };
+  const leg = LEGS.find((l) => into >= l.start && into < l.end) ?? LEGS[LEGS.length - 1];
+  return { lap, into: round2(into), pct: into / ROUTE_LENGTH, last, next, toNext: next ? round2(next.mi - into) : 0, pos, passedIndex: i, leg };
 }
 
 /** Each runner's share of the crew total (fractions summing to 1). */
