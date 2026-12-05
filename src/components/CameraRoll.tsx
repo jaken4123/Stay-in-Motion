@@ -5,6 +5,7 @@ import { preparePhoto, type PreparedPhoto } from "@/lib/photo";
 import type { ClubData, Run, RunPhoto } from "@/lib/types";
 import { BackendError, type ClubBackend } from "@/lib/backend/types";
 import { Avatar, GhostButton, Notice, Sheet, textTint } from "./ui";
+import { ReactionBar } from "./Reactions";
 
 const errText = (e: unknown, fallback: string) => (e instanceof BackendError || e instanceof Error ? e.message : fallback);
 
@@ -141,6 +142,7 @@ export function PhotoSheet({ photo, data, backend, onClose, onChanged }: {
           <span style={{ color: m ? textTint(m.color) : undefined }}>{m?.short_name ?? "A former member"}</span>
           <span className="text-muted">· {fmtLong(photo.run_date)}{run ? ` · ${run.distance_mi.toFixed(2)} mi` : ""}</span>
         </div>
+        <ReactionBar runId={photo.run_id} data={data} backend={backend} />
         {mine && run && (
           <>
             <AddPhotoButton run={run} backend={backend} replacing onSaved={() => { onChanged(); onClose(); }} />

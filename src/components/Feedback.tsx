@@ -15,12 +15,25 @@ const STATUS_STYLE: Record<FeedbackStatus, string> = {
 
 export function FeedbackButton({ data, backend }: { data: ClubData; backend: ClubBackend }) {
   const [open, setOpen] = useState(false);
+  const [waiting, setWaiting] = useState(0);
+  const isAdmin = !!data.members.find((m) => m.id === data.meId)?.is_admin;
+  const api = useMemo(() => feedbackApi(backend.mode, data.meId), [backend.mode, data.meId]);
+  // Admin only: how many crew requests haven't been answered yet.
+  const count = useCallback(() => {
+    if (!isAdmin) return;
+    api.list().then((l) => setWaiting(l.filter((f) => f.member_id !== data.meId && f.status === "new").length)).catch(() => {});
+  }, [api, isAdmin, data.meId]);
+  useEffect(() => { count(); }, [count]);
   return (
     <>
-      <button onClick={() => setOpen(true)} className="min-h-11 rounded-full border border-line-2 px-4 text-[13px] text-sub">
+      <button onClick={() => setOpen(true)} className="relative min-h-11 rounded-full border border-line-2 px-4 text-[13px] text-sub"
+        aria-label={waiting ? `Feedback, ${waiting} new` : "Feedback"}>
         Feedback
+        {waiting > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[11px] font-bold text-white" aria-hidden="true">{waiting}</span>
+        )}
       </button>
-      {open && <FeedbackSheet data={data} backend={backend} onClose={() => setOpen(false)} />}
+      {open && <FeedbackSheet data={data} backend={backend} onClose={() => { setOpen(false); count(); }} />}
     </>
   );
 }

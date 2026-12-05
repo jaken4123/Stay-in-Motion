@@ -14,6 +14,8 @@ import { KickAssCelebration } from "./KickAss";
 import { GratitudeView } from "./Private";
 import { AddPhotoButton, usePhotos } from "./CameraRoll";
 import { CrewView } from "./Crew";
+import { TripMilestone } from "./TripMilestone";
+import { Welcome } from "./Welcome";
 
 type Tab = "home" | "battles" | "crew" | "gratitude" | "runs" | "me";
 
@@ -209,6 +211,8 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
             <BattleDetail b={battle} onClose={() => setBattleKey(null)} />
             <RunnerSheet data={data} today={today} memberId={runnerId} onClose={() => setRunnerId(null)}
               backend={backend} photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload} />
+            <Welcome data={data} backend={backend} />
+            {!kick && !energyRun && !logOpen && <TripMilestone data={data} />}
             {adminOpen && <AdminSheet open data={data} today={today} backend={backend} refresh={() => void refresh()} onClose={() => setAdminOpen(false)} />}
           </>
         )}

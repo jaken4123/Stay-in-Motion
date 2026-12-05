@@ -370,6 +370,40 @@ set role anon;
 select t.throws('select * from public.feedback', 'anon cannot read feedback');
 reset role;
 
+-- ===== Photo reactions ======================================================
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+insert into public.runs (id, run_date, distance_mi, duration_s, client_id)
+  values ('70000000-0000-0000-0000-000000000001', current_date - 2, 3, 1800, gen_random_uuid());
+delete from t_me; insert into t_me select public.current_member_id();
+insert into public.run_photos (run_id, path, width, height)
+  values ('70000000-0000-0000-0000-000000000001', (select id from t_me)::text || '/70000000-0000-0000-0000-000000000001-rx1234.jpg', 100, 100);
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+insert into public.photo_reactions (run_id, kind) values ('70000000-0000-0000-0000-000000000001', 'fire');
+insert into public.photo_reactions (run_id, kind) values ('70000000-0000-0000-0000-000000000001', 'laugh');
+select t.ok((select count(*) from public.photo_reactions) = 2, 'crew member reacts to a photo');
+select t.throws($$insert into public.photo_reactions (run_id, kind) values ('70000000-0000-0000-0000-000000000001', 'fire')$$, 'same reaction twice is rejected');
+select t.throws($$insert into public.photo_reactions (run_id, kind) values ('70000000-0000-0000-0000-000000000001', 'thumbsdown')$$, 'unknown reaction rejected');
+select t.throws($$insert into public.photo_reactions (run_id, member_id, kind) select '70000000-0000-0000-0000-000000000001', id, 'clap' from public.members where slug = 'jordan'$$, 'cannot react as someone else');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.ok((select count(*) from public.photo_reactions) = 2, 'photo owner sees reactions');
+select t.ok(t.rows($$delete from public.photo_reactions$$) = 0, 'cannot remove someone else''s reaction');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+select t.ok(t.rows($$delete from public.photo_reactions where kind = 'laugh'$$) = 1, 'member removes own reaction');
+reset role;
+select t.as_user('00000000-0000-0000-0000-0000000000ee'); set role authenticated;
+select t.ok((select count(*) from public.photo_reactions) = 0, 'stranger sees no reactions');
+reset role;
+set role anon;
+select t.throws('select * from public.photo_reactions', 'anon cannot read reactions');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+delete from public.runs where id = '70000000-0000-0000-0000-000000000001';
+reset role;
+select t.ok((select count(*) from public.photo_reactions) = 0, 'deleting the run clears its reactions');
+
 -- ===== Hook =================================================================
 select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
 select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');
