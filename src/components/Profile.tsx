@@ -131,7 +131,7 @@ function Inbox({ data }: { data: ClubData }) {
 
 // ---------------------------------------------------------------- Me
 /** Slim one-line badge totals for the profile (photos stay the star). */
-function BadgeStrip({ sim, gso }: { sim: number; gso: number }) {
+export function BadgeStrip({ sim, gso }: { sim: number; gso: number }) {
   const cell = (label: ReactNode, n: number) => (
     <div className="flex flex-1 items-center justify-between gap-2 rounded-[12px] border border-line px-3 py-2">
       <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</span>
