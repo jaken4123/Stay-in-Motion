@@ -408,6 +408,21 @@ select t.ok((select count(*) from public.photo_reactions) = 0, 'deleting the run
 select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
 select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');
 
+-- ===== Nightly snapshots ======================================================
+select t.ok(backup.take_snapshot() = 14, 'snapshot copies all 14 club tables');
+select t.ok((select row_count from backup.snapshots where table_name = 'runs' order by id desc limit 1) = (select count(*) from public.runs), 'snapshot row count matches runs');
+select t.ok(not exists (select 1 from backup.snapshots where table_name in ('push_config','push_subscriptions')), 'snapshot skips push secrets');
+insert into backup.snapshots (taken_at, table_name, row_count, rows) values (now() - interval '20 days', 'runs', 0, '[]');
+select backup.take_snapshot();
+select t.ok(not exists (select 1 from backup.snapshots where taken_at < now() - interval '14 days'), 'snapshots older than 14 days are pruned');
+set role authenticated;
+select t.throws('select * from backup.snapshots', 'members cannot read snapshots');
+select t.throws('select backup.take_snapshot()', 'members cannot run snapshots');
+reset role;
+set role anon;
+select t.throws('select * from backup.snapshots', 'anon cannot read snapshots');
+reset role;
+
 \set QUIET 0
 select n, case when ok then 'PASS' else 'FAIL' end as result, name from t.results order by n;
 select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed from t.results;
