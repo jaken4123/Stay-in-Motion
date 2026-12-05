@@ -53,6 +53,16 @@ body {
   color: transparent;
 }
 
+/* Login poster title: chunky italic with a stacked runner-color shadow */
+.poster-title {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.02em;
+  color: #fffaf2;
+  text-shadow: 3px 3px 0 #b389ff, 6px 6px 0 #4d9eff, 9px 9px 0 #ff5267, 12px 12px 0 #ff963d;
+}
+
 @keyframes lane-sweep {
   from { stroke-dashoffset: 40; opacity: 0; }
   20% { opacity: 1; }

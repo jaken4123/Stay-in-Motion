@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { Member } from "@/lib/types";
 
 /** Lighter tint of a runner color for text on the near-black background. */
@@ -17,11 +17,27 @@ export function dashFor(m: Pick<Member, "rotation_slot"> | null): string | undef
 }
 
 export function Avatar({ m, size = 32 }: { m: Member; size?: number }) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={`/avatars/${m.slug}.webp`}
+        alt=""
+        aria-hidden="true"
+        width={size}
+        height={size}
+        onError={() => setFailed(true)}
+        className="shrink-0 rounded-full object-cover"
+        style={{ width: size, height: size, boxShadow: `0 0 0 2px ${m.color}`, background: `${m.color}29` }}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center rounded-[9px] font-semibold"
-      style={{ width: size, height: size, fontSize: size * 0.38, color: textTint(m.color), background: `${m.color}29` }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold"
+      style={{ width: size, height: size, fontSize: size * 0.38, color: textTint(m.color), background: `${m.color}29`, boxShadow: `0 0 0 2px ${m.color}` }}
     >
       {m.initials}
     </span>

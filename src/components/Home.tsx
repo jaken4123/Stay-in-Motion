@@ -72,8 +72,9 @@ function SideScore({ s, align }: { s: BattleSide; align: "left" | "right" }) {
   const r = align === "right";
   return (
     <div className={`flex flex-col gap-0.5 ${r ? "items-end text-right" : ""}`}>
-      <span className="text-[13px] font-semibold" style={{ color: textTint(s.member.color) }}>
-        {r ? `${s.member.short_name} · ${s.member.initials}` : `${s.member.initials} · ${s.member.short_name}`}
+      <span className={`flex items-center gap-2 text-[13px] font-semibold ${r ? "flex-row-reverse" : ""}`} style={{ color: textTint(s.member.color) }}>
+        <Avatar m={s.member} size={28} />
+        {s.member.short_name}
       </span>
       <span className="num text-[44px] font-semibold leading-none">{s.score == null ? "—" : Math.round(s.score)}</span>
       <span className="text-[12px] text-muted">
@@ -128,8 +129,9 @@ export function RunnerGrid({ runners, onOpen }: { runners: RunnerCard[]; onOpen:
       {runners.map((r) => (
         <button key={r.member.id} onClick={() => onOpen(r.member.id)} className="flex flex-col gap-0.5 text-left"
           aria-label={`${r.member.display_name}, rank ${r.rank}, ${r.miles.toFixed(1)} miles this week`}>
-          <span className="text-[12px] font-semibold" style={{ color: textTint(r.member.color) }}>
-            {r.rank} · {r.member.initials} {r.member.short_name}
+          <span className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: textTint(r.member.color) }}>
+            <Avatar m={r.member} size={24} />
+            {r.rank} · {r.member.short_name}
           </span>
           <span className="num text-[30px] font-semibold leading-tight">
             {r.miles.toFixed(1)}{" "}
