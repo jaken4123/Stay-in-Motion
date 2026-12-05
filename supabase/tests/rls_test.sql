@@ -252,6 +252,92 @@ delete from public.gratitude_entries where id = '30000000-0000-0000-0000-0000000
 select t.ok((select count(*) from public.gratitude_shares) = 0, 'deleting an entry removes its share');
 reset role;
 
+-- ===== Run Camera Roll ======================================================
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+insert into public.runs (id, run_date, distance_mi, duration_s, client_id)
+  values ('60000000-0000-0000-0000-000000000001', current_date - 20, 4, 2400, gen_random_uuid());  -- backdated run
+create temp table if not exists t_me (id uuid);
+grant all on t_me to public;
+delete from t_me; insert into t_me select public.current_member_id();
+insert into storage.objects (bucket_id, name) values ('run-photos', (select id from t_me)::text || '/60000000-0000-0000-0000-000000000001-abc123.jpg');
+select t.ok((select count(*) from storage.objects where bucket_id = 'run-photos') = 1, 'owner uploads into own photo folder');
+insert into public.run_photos (run_id, path, width, height)
+  values ('60000000-0000-0000-0000-000000000001', (select id from t_me)::text || '/60000000-0000-0000-0000-000000000001-abc123.jpg', 1200, 900);
+select t.ok((select count(*) from public.run_photos) = 1, 'owner attaches a photo to a backdated run');
+select t.ok((select r.run_date from public.run_photos p join public.runs r on r.id = p.run_id) = current_date - 20, 'photo sorts by its run date, not upload date');
+select t.throws($$insert into public.run_photos (run_id, path, width, height) values ('60000000-0000-0000-0000-000000000001', (select id from t_me)::text || '/60000000-0000-0000-0000-000000000001-zzz999.jpg', 10, 10)$$, 'only one photo per run');
+select t.throws($$insert into public.run_photos (run_id, path, width, height) values ('20000000-0000-0000-0000-000000000001', (select id from t_me)::text || '/20000000-0000-0000-0000-000000000001-abc123.jpg', 10, 10)$$, 'cannot attach a photo to someone else''s run');
+select t.throws($$insert into storage.objects (bucket_id, name) values ('run-photos', (select id::text from public.members where slug='chaz') || '/x-abc123.jpg')$$, 'cannot upload into another runner''s folder');
+update public.run_photos set path = (select id from t_me)::text || '/60000000-0000-0000-0000-000000000001-new456.jpg' where run_id = '60000000-0000-0000-0000-000000000001';
+select t.ok((select path like '%-new456.jpg' from public.run_photos), 'owner replaces the photo');
+select t.throws($$update public.run_photos set path = 'x/y-abc123.jpg' where run_id = '60000000-0000-0000-0000-000000000001'$$, 'photo path must stay in owner''s folder');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+select t.ok((select count(*) from public.run_photos) = 1, 'crew member can view the photo');
+select t.ok((select count(*) from storage.objects where bucket_id = 'run-photos') = 1, 'crew member can open the photo file');
+select t.ok(t.rows($$update public.run_photos set width = 5$$) = 0, 'crew member cannot replace someone else''s photo');
+select t.ok(t.rows($$delete from public.run_photos$$) = 0, 'crew member cannot delete someone else''s photo');
+select t.ok(t.rows($$delete from storage.objects where bucket_id = 'run-photos'$$) = 0, 'crew member cannot delete someone else''s photo file');
+reset role;
+select t.as_user('00000000-0000-0000-0000-0000000000ee'); set role authenticated;
+select t.ok((select count(*) from public.run_photos) = 0, 'stranger sees no photos');
+select t.ok((select count(*) from storage.objects where bucket_id = 'run-photos') = 0, 'stranger cannot open photo files');
+reset role;
+set role anon;
+select t.throws('select * from public.run_photos', 'anon cannot list photos');
+select t.ok((select count(*) from storage.objects) = 0, 'anon cannot open photo files');
+reset role;
+select t.ok((select not public from storage.buckets where id = 'run-photos'), 'photo bucket is private');
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+select t.ok(t.rows($$delete from storage.objects where bucket_id = 'run-photos'$$) = 1, 'owner deletes own photo file');
+delete from public.runs where id = '60000000-0000-0000-0000-000000000001';
+select t.ok((select count(*) from public.run_photos) = 0, 'deleting the run removes its photo');
+reset role;
+
+-- ===== Morning Boost ========================================================
+create temp table t_tz as
+  select (select name from pg_timezone_names where name like 'Etc/GMT%' and extract(hour from now() at time zone name) = 7 limit 1) as at7,
+         (select name from pg_timezone_names where name like 'Etc/GMT%' and extract(hour from now() at time zone name) = 12 limit 1) as at12;
+grant select on t_tz to public;
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+insert into public.member_prefs (member_id) values (public.current_member_id()) on conflict (member_id) do nothing;
+select t.ok((select not morning_boost_enabled from public.member_prefs), 'Morning Boost is off by default');
+insert into public.push_subscriptions (endpoint, p256dh, auth, time_zone)
+  values ('https://web.push.apple.com/QK-jake-phone', repeat('B', 87), repeat('a', 22), (select at7 from t_tz));
+insert into public.push_subscriptions (endpoint, p256dh, auth, time_zone)
+  values ('https://fcm.googleapis.com/fcm/send/jake-laptop', repeat('B', 87), repeat('a', 22), (select at12 from t_tz));
+select t.ok((select count(*) from public.push_subscriptions) = 2, 'owner saves device subscriptions');
+select t.throws($$insert into public.push_subscriptions (endpoint, p256dh, auth) values ('https://evil.example/hook', repeat('B', 87), repeat('a', 22))$$, 'unknown push servers are rejected');
+select t.throws($$insert into public.push_subscriptions (endpoint, p256dh, auth, time_zone) values ('https://web.push.apple.com/x2', repeat('B', 87), repeat('a', 22), 'Mars/Olympus')$$, 'bad time zone is rejected');
+select t.throws($$update public.push_subscriptions set last_sent_on = current_date$$, 'phone cannot fake its sent date');
+select t.throws('select * from public.push_config', 'members cannot read server push keys');
+select t.ok(public.push_public_key() is null, 'public key readable by members (not generated yet)');
+select t.throws('select * from public.boost_claim_due()', 'members cannot trigger sends');
+reset role;
+select t.as_user('00000000-0000-0000-0000-00000000000b'); set role authenticated;
+select t.ok((select count(*) from public.push_subscriptions) = 0, 'other runners cannot see your devices');
+select t.ok(t.rows($$delete from public.push_subscriptions$$) = 0, 'other runners cannot remove your devices');
+reset role;
+set role anon;
+select t.throws('select public.push_public_key()', 'anon cannot get the push key');
+select t.throws('select * from public.push_subscriptions', 'anon cannot read subscriptions');
+reset role;
+-- The scheduler (server) side
+select t.ok((select count(*) from public.boost_claim_due()) = 0, 'nothing sent while Morning Boost is off');
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+update public.member_prefs set morning_boost_enabled = true;
+reset role;
+select t.ok((select array_agg(endpoint) from public.boost_claim_due()) = array['https://web.push.apple.com/QK-jake-phone'], 'only the device where it is 7am is due');
+select t.ok((select count(*) from public.boost_claim_due()) = 0, 'no duplicate boost the same morning');
+update public.push_subscriptions set last_sent_on = current_date - 1 where endpoint like '%jake-phone';
+update public.members set active = false where slug = 'jake';
+select t.ok((select count(*) from public.boost_claim_due()) = 0, 'deactivated members get no boosts');
+update public.members set active = true where slug = 'jake';
+select t.as_user('00000000-0000-0000-0000-00000000000a'); set role authenticated;
+update public.member_prefs set morning_boost_enabled = false;
+reset role;
+select t.ok((select count(*) from public.boost_claim_due()) = 0, 'turning Morning Boost off stops boosts');
+
 -- ===== Hook =================================================================
 select t.ok(public.hook_before_user_created('{"user":{"email":"Jordan@Example.test"}}') = '{}'::jsonb, 'hook allows roster email');
 select t.ok(public.hook_before_user_created('{"user":{"email":"x@example.test"}}') ? 'error', 'hook blocks other emails');

@@ -12,6 +12,7 @@ import { AdminSheet, MeView, RunnerSheet, RunsView } from "./Profile";
 import { Notice, Skeleton } from "./ui";
 import { KickAssCelebration } from "./KickAss";
 import { GratitudeView } from "./Private";
+import { AddPhotoButton, usePhotos } from "./CameraRoll";
 
 type Tab = "home" | "battles" | "gratitude" | "runs" | "me";
 
@@ -55,6 +56,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
   const celebrated = useRef<Set<string>>(new Set());
   const firstSeen = useRef<string | null | undefined>(undefined);
   const today = backend.today();
+  const photos = usePhotos(backend, state === "ready");
 
   const refresh = useCallback(async () => {
     try {
@@ -181,7 +183,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
             {tab === "battles" && <BattlesView data={data} today={today} onOpen={(b) => setBattleKey({ ws: b.weekStart, aId: b.a.member.id })} />}
             {tab === "gratitude" && <GratitudeView club={data} backend={backend} today={today} />}
             {tab === "runs" && (
-              <RunsView data={data} today={today}
+              <RunsView data={data} today={today} backend={backend} photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload}
                 onEdit={(r) => { setEditing(r); setLogKey((k) => k + 1); setLogOpen(true); }}
                 onEnergy={(r) => setEnergyRun(r)} />
             )}
@@ -193,7 +195,12 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
                 onDeleted={() => { setLogOpen(false); setEditing(null); void refresh().then(() => setToast("Run deleted")); }} />
             )}
             {energyRun && (
-              <EnergySheet key={energyRun.id} open onClose={() => setEnergyRun(null)} backend={backend} data={data} run={energyRun} onSent={() => void refresh()} />
+              <EnergySheet key={energyRun.id} open onClose={() => setEnergyRun(null)} backend={backend} data={data} run={energyRun} onSent={() => void refresh()}
+                photoSlot={energyRun.member_id === data.meId ? (
+                  photos.photos?.some((p) => p.run_id === energyRun.id)
+                    ? <p className="text-[13px] text-sub">Photo added to the Camera Roll ✓</p>
+                    : <AddPhotoButton run={energyRun} backend={backend} onSaved={() => void photos.reload()} />
+                ) : undefined} />
             )}
             <BattleDetail b={battle} onClose={() => setBattleKey(null)} />
             <RunnerSheet data={data} today={today} memberId={runnerId} onClose={() => setRunnerId(null)} />
@@ -223,7 +230,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
           </div>
           <nav aria-label="Main" className="grid grid-cols-5 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
             {TABS.map((t) => (
-              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined}
+              <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); if (t.id === "runs") void photos.reload(); }} aria-current={tab === t.id ? "page" : undefined}
                 className={`h-14 border-t-2 text-[12px] ${tab === t.id ? "font-semibold text-fg" : "border-transparent text-muted"}`}
                 style={tab === t.id ? { borderColor: myColor } : undefined}>
                 {t.label}

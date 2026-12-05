@@ -63,6 +63,8 @@ export type MemberPrefs = {
   poop_log_enabled?: boolean;
   vent_room_enabled?: boolean;
   vent_room_name?: string | null;
+  /** Opt-in 7am notification. Off by default. */
+  morning_boost_enabled?: boolean;
 };
 
 export type GratitudeEntry = {
@@ -109,6 +111,21 @@ export type PrivateData = {
   poops: PoopEntry[];
   vents: VentNote[];
 };
+
+/** One photo per run, kept in a private bucket and shown via short-lived signed links. */
+export type RunPhoto = {
+  run_id: string;
+  member_id: string;
+  path: string;
+  url: string;
+  width: number;
+  height: number;
+  run_date: ISODate;
+  updated_at: string;
+};
+
+/** A phone/browser that turned on Morning Boost. */
+export type PushSub = { endpoint: string; p256dh: string; auth: string; time_zone: string };
 
 export type ClubData = {
   settings: ClubSettings;

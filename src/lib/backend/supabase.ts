@@ -2,9 +2,10 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import { supabaseBrowser } from "../supabase/client";
 import { todayInClub } from "../dates";
-import type { Badge, ClubData, ClubSettings, GratitudeEntry, GratitudeShare, Member, MemberPrefs, PersonalGoal, PoopEntry, PrivateData, Run, TeamGoal, VentNote } from "../types";
+import type { Badge, ClubData, ClubSettings, GratitudeEntry, GratitudeShare, Member, MemberPrefs, PersonalGoal, PoopEntry, PrivateData, PushSub, Run, RunPhoto, TeamGoal, VentNote } from "../types";
 import { BackendError, type ClubBackend, type GratitudeInput, type PoopInput, type PrefsPatch, type RunInput } from "./types";
 
+const PHOTO_BUCKET = "run-photos";
 const num = (v: unknown) => (typeof v === "string" ? Number(v) : (v as number));
 
 function fail(e: PostgrestError | null, fallback: string): never {
@@ -107,9 +108,12 @@ export class SupabaseBackend implements ClubBackend {
   }
 
   async deleteRun(id: string) {
+    const photo = await this.sb.from("run_photos").select("path").eq("run_id", id).maybeSingle();
     const { error, count } = await this.sb.from("runs").delete({ count: "exact" }).eq("id", id);
     if (error) fail(error, "Could not delete run");
     if (count === 0) throw new BackendError("Run not found or not yours.", false);
+    // The photo row went with the run; remove its file too (best effort).
+    if (photo.data?.path) await this.sb.storage.from(PHOTO_BUCKET).remove([photo.data.path]).catch(() => {});
   }
 
   async sendBadge(input: { run_id: string; kind: string; wording: string; recipient_id: string }) {
@@ -223,6 +227,72 @@ export class SupabaseBackend implements ClubBackend {
     if (error) fail(error, "Could not delete");
   }
 
+  // ---- Run Camera Roll ----
+  async listPhotos(): Promise<RunPhoto[]> {
+    const { data, error } = await this.sb.from("run_photos").select("run_id, member_id, path, width, height, updated_at, runs(run_date)");
+    if (error) fail(error, "Could not load photos");
+    const rows = (data ?? []) as unknown as (Omit<RunPhoto, "url" | "run_date"> & { runs: { run_date: string } | null })[];
+    if (!rows.length) return [];
+    const signed = await this.sb.storage.from(PHOTO_BUCKET).createSignedUrls(rows.map((r) => r.path), 3600);
+    if (signed.error) throw new BackendError("Could not load photos. Retry.", true);
+    const urls = new Map<string, string>(((signed.data ?? []) as { path: string | null; signedUrl: string }[]).map((x) => [x.path ?? "", x.signedUrl]));
+    return rows
+      .filter((r) => urls.get(r.path) && r.runs)
+      .map((r) => ({ run_id: r.run_id, member_id: r.member_id, path: r.path, width: r.width, height: r.height, updated_at: r.updated_at, run_date: r.runs!.run_date, url: urls.get(r.path)! }))
+      .sort((a, b) => (a.run_date === b.run_date ? b.updated_at.localeCompare(a.updated_at) : b.run_date.localeCompare(a.run_date)));
+  }
+
+  async saveRunPhoto(runId: string, jpeg: Blob, width: number, height: number) {
+    const { data: me } = await this.sb.rpc("current_member_id");
+    if (!me) throw new BackendError("You don't have permission to do that.", false);
+    const rand = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("");
+    const path = `${me}/${runId}-${rand}.jpg`;
+    const bucket = this.sb.storage.from(PHOTO_BUCKET);
+    const up = await bucket.upload(path, jpeg, { contentType: "image/jpeg", upsert: false, cacheControl: "3600" });
+    if (up.error) throw new BackendError("Couldn't upload the photo. Check your connection and retry.", true);
+    const existing = await this.sb.from("run_photos").select("path").eq("run_id", runId).maybeSingle();
+    const { error } = existing.data
+      ? await this.sb.from("run_photos").update({ path, width, height }).eq("run_id", runId)
+      : await this.sb.from("run_photos").insert({ run_id: runId, path, width, height });
+    if (error) {
+      await bucket.remove([path]).catch(() => {});
+      fail(error, "Could not save photo");
+    }
+    if (existing.data?.path) await bucket.remove([existing.data.path]).catch(() => {}); // replaced: drop the old file
+  }
+
+  async deleteRunPhoto(runId: string) {
+    const { data, error } = await this.sb.from("run_photos").delete().eq("run_id", runId).select("path");
+    if (error) fail(error, "Could not delete photo");
+    if (!data?.length) throw new BackendError("Photo not found or not yours.", false);
+    await this.sb.storage.from(PHOTO_BUCKET).remove(data.map((d) => d.path as string)).catch(() => {});
+  }
+
+  // ---- Morning Boost ----
+  async pushPublicKey() {
+    const { data, error } = await this.sb.rpc("push_public_key");
+    if (error) fail(error, "Could not reach the server");
+    return (data as string | null) ?? null;
+  }
+
+  async savePushSubscription(sub: PushSub) {
+    const { error } = await this.sb.from("push_subscriptions").insert(sub);
+    if (!error) return;
+    if (error.code === "23505") {
+      // Same device again (e.g. time zone changed): refresh keys + zone.
+      const again = await this.sb.from("push_subscriptions")
+        .update({ p256dh: sub.p256dh, auth: sub.auth, time_zone: sub.time_zone }).eq("endpoint", sub.endpoint);
+      if (!again.error) return;
+      fail(again.error, "Could not save notification settings");
+    }
+    fail(error, "Could not save notification settings");
+  }
+
+  async deletePushSubscription(endpoint: string) {
+    const { error } = await this.sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
+    if (error) fail(error, "Could not update notification settings");
+  }
+
   subscribe(onChange: () => void, onStatus: (live: boolean) => void) {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const bump = () => {
@@ -230,7 +300,7 @@ export class SupabaseBackend implements ClubBackend {
       timer = setTimeout(onChange, 250);
     };
     const channel = this.sb.channel("club-changes");
-    for (const table of ["runs", "badges", "personal_goals", "team_goals", "club_settings"]) {
+    for (const table of ["runs", "badges", "personal_goals", "team_goals", "club_settings", "run_photos"]) {
       channel.on("postgres_changes", { event: "*", schema: "public", table }, bump);
     }
     channel.subscribe((status) => onStatus(status === "SUBSCRIBED"));

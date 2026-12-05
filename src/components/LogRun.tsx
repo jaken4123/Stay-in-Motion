@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { type ISODate, fmtLong, isISODate } from "@/lib/dates";
 import { formatPace } from "@/lib/stats";
 import { POSITIVE_WORDINGS, TRASH_WORDING, type ClubData, type Run } from "@/lib/types";
@@ -150,8 +150,8 @@ export function RunFormSheet({
 }
 
 export function EnergySheet({
-  open, onClose, backend, data, run, onSent,
-}: { open: boolean; onClose: () => void; backend: ClubBackend; data: ClubData; run: Run | null; onSent: () => void }) {
+  open, onClose, backend, data, run, onSent, photoSlot,
+}: { open: boolean; onClose: () => void; backend: ClubBackend; data: ClubData; run: Run | null; onSent: () => void; photoSlot?: ReactNode }) {
   const others = data.members.filter((m) => m.active && m.id !== data.meId);
   const sentFor = (kind: string) => (run ? data.badges.find((b) => b.run_id === run.id && b.kind === kind) : undefined);
   const simSent = sentFor("stay_in_motion");
@@ -189,6 +189,7 @@ export function EnergySheet({
     <Sheet open={open} onClose={onClose} title="Send some energy">
       <div className="flex flex-col gap-4">
         <p className="text-[13px] text-muted">Your run is saved. Badges are optional — close anytime and finish later from My runs.</p>
+        {photoSlot}
         <div className="flex gap-2 text-[12px]">
           <span className={step === 1 ? "text-fg" : "text-muted"}>1 · Stay in Motion {simSent ? `→ ${name(simSent.recipient_id)} ✓` : ""}</span>
           <span className="text-muted">/</span>

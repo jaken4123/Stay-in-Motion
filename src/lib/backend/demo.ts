@@ -2,7 +2,7 @@
 // no network. Used by `npm run dev:demo` and /preview, never in production.
 
 import { type ISODate, addDays, weekStart, zonedMidnight } from "../dates";
-import type { Badge, ClubData, GratitudeEntry, Member, PersonalGoal, PoopEntry, PrivateData, Run, VentNote } from "../types";
+import type { Badge, ClubData, GratitudeEntry, Member, PersonalGoal, PoopEntry, PrivateData, PushSub, Run, RunPhoto, VentNote } from "../types";
 import { BackendError, type BadgeInput, type ClubBackend, type GratitudeInput, type MemberAdminStatus, type PoopInput, type PrefsPatch, type RunInput } from "./types";
 
 export type DemoScenario = "empty" | "midweek" | "goal" | "complete";
@@ -173,6 +173,7 @@ export class DemoBackend implements ClubBackend {
     const i = this.data.runs.findIndex((r) => r.id === id && r.member_id === this.me());
     if (i < 0) throw new BackendError("Run not found or not yours.", false);
     this.data.runs.splice(i, 1);
+    this.photos.delete(id);
     this.data.badges = this.data.badges.filter((b) => b.run_id !== id);
     this.emit();
   }
@@ -323,6 +324,61 @@ export class DemoBackend implements ClubBackend {
   async deleteVent(id: string) {
     await wait(120);
     this.priv.vents = this.priv.vents.filter((v) => !(v.id === id && v.member_id === this.me()));
+  }
+
+  // ---- Run Camera Roll (in-memory; object URLs stand in for signed links) ----
+  private photos = new Map<string, RunPhoto>();
+
+  async listPhotos() {
+    await wait(120);
+    const dateOf = (id: string) => this.data.runs.find((r) => r.id === id)?.run_date;
+    return [...this.photos.values()]
+      .filter((p) => dateOf(p.run_id))
+      .map((p) => ({ ...p, run_date: dateOf(p.run_id)! }))
+      .sort((a, b) => (a.run_date === b.run_date ? b.updated_at.localeCompare(a.updated_at) : b.run_date.localeCompare(a.run_date)));
+  }
+
+  async saveRunPhoto(runId: string, jpeg: Blob, width: number, height: number) {
+    await wait(200);
+    this.failHook();
+    const run = this.data.runs.find((r) => r.id === runId);
+    if (!run || run.member_id !== this.me()) throw new BackendError("You don't have permission to do that.", false);
+    if (jpeg.type !== "image/jpeg") throw new BackendError("Photos must be JPEG.", false);
+    const w = typeof window !== "undefined" ? (window as unknown as { __lastPhotoBlob?: Blob }) : null;
+    if (w) w.__lastPhotoBlob = jpeg; // demo-only test hook: lets tests inspect exactly what would be uploaded
+    const old = this.photos.get(runId);
+    if (old) URL.revokeObjectURL(old.url);
+    const now = new Date().toISOString();
+    this.photos.set(runId, { run_id: runId, member_id: this.me(), path: `${this.me()}/${runId}-demo${++this.seq}.jpg`, url: URL.createObjectURL(jpeg), width, height, run_date: run.run_date, updated_at: now });
+    this.emit();
+  }
+
+  async deleteRunPhoto(runId: string) {
+    await wait(120);
+    const p = this.photos.get(runId);
+    if (!p || p.member_id !== this.me()) throw new BackendError("Photo not found or not yours.", false);
+    URL.revokeObjectURL(p.url);
+    this.photos.delete(runId);
+    this.emit();
+  }
+
+  // ---- Morning Boost (in-memory) ----
+  pushSubs: PushSub[] = [];
+
+  async pushPublicKey() {
+    // A syntactically valid P-256 public key for demo/test subscriptions.
+    return "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U";
+  }
+
+  async savePushSubscription(sub: PushSub) {
+    await wait(80);
+    this.failHook();
+    this.pushSubs = this.pushSubs.filter((s) => s.endpoint !== sub.endpoint).concat(sub);
+  }
+
+  async deletePushSubscription(endpoint: string) {
+    await wait(80);
+    this.pushSubs = this.pushSubs.filter((s) => s.endpoint !== endpoint);
   }
 
   subscribe(onChange: () => void, onStatus: (live: boolean) => void) {

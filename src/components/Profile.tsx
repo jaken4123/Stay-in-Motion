@@ -3,11 +3,13 @@ import { useEffect, useState } from "react";
 import { type ISODate, addDays, fmtLong, fmtShort, fmtWeekRange, weekStart } from "@/lib/dates";
 import { currentGoal, formatDuration, formatPace, lockedGoal, sumMiles } from "@/lib/stats";
 import { badgeTotals } from "@/lib/view";
-import type { ClubData, Member, Run } from "@/lib/types";
+import type { ClubData, Member, Run, RunPhoto } from "@/lib/types";
 import { BackendError, type ClubBackend, type MemberAdminStatus } from "@/lib/backend/types";
 import { BadgeCounters } from "./Home";
-import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Sheet, textTint } from "./ui";
+import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Segmented, Sheet, textTint } from "./ui";
 import { PrivateTools } from "./Private";
+import { AddPhotoButton, CameraRollView, PhotoSheet } from "./CameraRoll";
+import { MorningBoost } from "./Boost";
 
 // ---------------------------------------------------------------- My runs
 function WeeklyBars({ runs, today, color }: { runs: Run[]; today: ISODate; color: string }) {
@@ -32,8 +34,13 @@ function WeeklyBars({ runs, today, color }: { runs: Run[]; today: ISODate; color
   );
 }
 
-export function RunsView({ data, today, onEdit, onEnergy }: { data: ClubData; today: ISODate; onEdit: (r: Run) => void; onEnergy: (r: Run) => void }) {
+type PhotoProps = { backend: ClubBackend; photos: RunPhoto[] | null; photoError: string | null; reloadPhotos: () => Promise<void> };
+
+export function RunsView({ data, today, onEdit, onEnergy, backend, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; onEdit: (r: Run) => void; onEnergy: (r: Run) => void } & PhotoProps) {
   const me = data.members.find((m) => m.id === data.meId)!;
+  const [view, setView] = useState<"runs" | "roll">("runs");
+  const [openPhoto, setOpenPhoto] = useState<RunPhoto | null>(null);
+  const photoFor = (id: string) => photos?.find((p) => p.run_id === id);
   const mine = data.runs.filter((r) => r.member_id === data.meId).sort((a, b) => (a.run_date === b.run_date ? b.created_at.localeCompare(a.created_at) : b.run_date.localeCompare(a.run_date)));
   const groups = new Map<ISODate, Run[]>();
   for (const r of mine) {
@@ -43,7 +50,11 @@ export function RunsView({ data, today, onEdit, onEnergy }: { data: ClubData; to
   const unsent = (r: Run) => ["stay_in_motion", "get_shit_on"].filter((k) => !data.badges.some((b) => b.run_id === r.id && b.kind === k)).length;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="num text-[30px] font-semibold tracking-wide">MY RUNS</h1>
+      <h1 className="num text-[30px] font-semibold tracking-wide">{view === "runs" ? "MY RUNS" : "CAMERA ROLL"}</h1>
+      <Segmented label="Runs view" value={view} onChange={setView}
+        options={[{ value: "runs", label: "My runs" }, { value: "roll", label: "Camera Roll" }]} />
+      {view === "roll" && <CameraRollView data={data} backend={backend} photos={photos} error={photoError} reload={reloadPhotos} />}
+      {view === "runs" && <>
       <WeeklyBars runs={mine} today={today} color={me.color} />
       {mine.length === 0 && <p className="text-[14px] text-muted">No runs yet. Your history will show up here after your first Log Run.</p>}
       {[...groups.entries()].map(([w, runs]) => (
@@ -53,7 +64,7 @@ export function RunsView({ data, today, onEdit, onEnergy }: { data: ClubData; to
             <span className="label">{sumMiles(runs, w, addDays(w, 6)).toFixed(1)} mi</span>
           </div>
           {runs.map((r) => (
-            <div key={r.id} className="flex items-center justify-between gap-2 border-b border-line/60 py-2 last:border-0">
+            <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line/60 py-2 last:border-0">
               <button onClick={() => onEdit(r)} className="flex min-h-11 flex-1 flex-col text-left" aria-label={`Edit run ${fmtLong(r.run_date)} ${r.distance_mi} miles`}>
                 <span className="flex items-baseline gap-2">
                   <span className="num text-[22px] font-semibold">{r.distance_mi.toFixed(2)}</span>
@@ -66,10 +77,20 @@ export function RunsView({ data, today, onEdit, onEnergy }: { data: ClubData; to
                   Send energy ({unsent(r)})
                 </button>
               )}
+              {photos && (photoFor(r.id) ? (
+                <button onClick={() => setOpenPhoto(photoFor(r.id)!)} className="h-11 w-11 shrink-0 overflow-hidden rounded-[8px]" aria-label={`Photo from ${fmtLong(r.run_date)}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photoFor(r.id)!.url} alt="" className="h-full w-full object-cover" />
+                </button>
+              ) : (
+                <AddPhotoButton run={r} backend={backend} compact onSaved={() => void reloadPhotos()} />
+              ))}
             </div>
           ))}
         </section>
       ))}
+      </>}
+      {openPhoto && <PhotoSheet photo={openPhoto} data={data} backend={backend} onClose={() => setOpenPhoto(null)} onChanged={() => void reloadPhotos()} />}
     </div>
   );
 }
@@ -167,6 +188,7 @@ export function MeView({ data, today, backend, refresh, onAdmin }: { data: ClubD
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">
         <div className="label">Settings</div>
+        <MorningBoost data={data} backend={backend} refresh={refresh} />
         <label className="flex min-h-11 items-center justify-between text-[14px]">
           Mute Get Shit On alerts
           <input type="checkbox" checked={data.prefs?.mute_trash_talk ?? false} onChange={() => void toggleMute()} className="h-5 w-5 accent-[#3DFF8F]" />
