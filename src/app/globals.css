@@ -11,10 +11,10 @@
   --color-go: #3dff8f;
   --color-go-ink: #04120a;
   --color-silver: #e5e7eb;
-  --color-jake: #ff5267;
-  --color-chaz: #4d9eff;
-  --color-stephen: #b389ff;
-  --color-jordan: #ff963d;
+  --color-jake: #a855f7;
+  --color-chaz: #3b82f6;
+  --color-stephen: #ef4444;
+  --color-jordan: #f97316;
   --font-sans: var(--font-inter), "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: var(--font-barlow), "Barlow Condensed", "Inter", ui-sans-serif, system-ui, sans-serif;
 }
@@ -47,7 +47,7 @@ body {
   font-weight: 700;
   font-style: italic;
   letter-spacing: 0.06em;
-  background: linear-gradient(90deg, #f8fafc 0%, #f8fafc 55%, #ff5267 70%, #4d9eff 80%, #b389ff 90%, #ff963d 100%);
+  background: linear-gradient(90deg, #f8fafc 0%, #f8fafc 55%, #a855f7 70%, #3b82f6 80%, #ef4444 90%, #f97316 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

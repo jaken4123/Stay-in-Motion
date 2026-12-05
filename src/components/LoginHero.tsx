@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // Lane order = rotation slots: Jake, Chaz, Stephen, Jordan.
-const LANES = ["#FF5267", "#4D9EFF", "#B389FF", "#FF963D"];
+const LANES = ["#A855F7", "#3B82F6", "#EF4444", "#F97316"];
 const NAMES = ["JAKE", "CHAZ", "STEVE", "JORDAN"];
 const VP = { x: 200, y: 400 }; // vanishing point on the horizon
 const FOOT = [-220, -10, 200, 410, 620]; // lane boundaries at the bottom edge (y = 860)
@@ -25,11 +25,11 @@ export function LoginHero({ button, error }: { button: ReactNode; error?: boolea
             <stop offset="1" stopColor="#010510" stopOpacity="0" />
           </radialGradient>
           <linearGradient id="lh-horizon" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#FF5267" stopOpacity="0" />
-            <stop offset="0.3" stopColor="#FF5267" stopOpacity="0.9" />
+            <stop offset="0" stopColor="#EF4444" stopOpacity="0" />
+            <stop offset="0.3" stopColor="#EF4444" stopOpacity="0.9" />
             <stop offset="0.5" stopColor="#FFFFFF" />
-            <stop offset="0.7" stopColor="#4D9EFF" stopOpacity="0.9" />
-            <stop offset="1" stopColor="#4D9EFF" stopOpacity="0" />
+            <stop offset="0.7" stopColor="#3B82F6" stopOpacity="0.9" />
+            <stop offset="1" stopColor="#3B82F6" stopOpacity="0" />
           </linearGradient>
           {LANES.map((c, i) => (
             <linearGradient key={c} id={`lh-lane-${i}`} x1="0" y1="0" x2="0" y2="1">

@@ -113,6 +113,9 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
       .find((b) => b.a.member.id === battleKey.aId) ?? null;
   }, [data, battleKey, today]);
 
+  // Signature color of whoever is signed in: tints the dashboard accents.
+  const myColor = data?.members.find((m) => m.id === data.meId)?.color ?? "#3DFF8F";
+
   const openLog = () => { setEditing(null); setLogKey((k) => k + 1); setLogOpen(true); };
 
   async function onSaved(run: Run, isNew: boolean) {
@@ -147,8 +150,12 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
   }
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-[560px]" style={{ paddingTop: "calc(20px + var(--safe-top))" }}>
-      <main className="px-5" style={{ paddingBottom: "calc(170px + var(--safe-bottom))" }}>
+    <div className="relative mx-auto min-h-dvh w-full max-w-[560px]" style={{ paddingTop: "calc(20px + var(--safe-top))", ["--me" as string]: myColor }}>
+      {state === "ready" && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 -z-0 h-56"
+          style={{ background: `radial-gradient(120% 100% at 50% 0%, ${myColor}2e, transparent 70%)` }} />
+      )}
+      <main className="relative px-5" style={{ paddingBottom: "calc(170px + var(--safe-bottom))" }}>
         {banner}
         {!online && <div className="mb-4"><Notice tone="error">You're offline. Totals may be out of date; saving needs a connection.</Notice></div>}
         {state === "ready" && loadError && (
@@ -214,7 +221,8 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
           <nav aria-label="Main" className="grid grid-cols-4 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
             {TABS.map((t) => (
               <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); }} aria-current={tab === t.id ? "page" : undefined}
-                className={`h-14 text-[12px] ${tab === t.id ? "font-semibold text-fg" : "text-muted"}`}>
+                className={`h-14 border-t-2 text-[12px] ${tab === t.id ? "font-semibold text-fg" : "border-transparent text-muted"}`}
+                style={tab === t.id ? { borderColor: myColor } : undefined}>
                 {t.label}
               </button>
             ))}

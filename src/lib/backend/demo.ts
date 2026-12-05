@@ -15,10 +15,10 @@ export const SCENARIOS: { id: DemoScenario; label: string; today: ISODate }[] = 
 ];
 
 const MEMBERS: Member[] = [
-  { id: "demo-jake", slug: "jake", display_name: "Jake Nelson", short_name: "Jake", initials: "JN", color: "#FF5267", rotation_slot: 0, is_admin: true, active: true },
-  { id: "demo-chaz", slug: "chaz", display_name: "Chaz Nelson", short_name: "Chaz", initials: "CN", color: "#4D9EFF", rotation_slot: 1, is_admin: false, active: true },
-  { id: "demo-stephen", slug: "stephen", display_name: "Stephen Edwards", short_name: "Stephen", initials: "SE", color: "#B389FF", rotation_slot: 2, is_admin: false, active: true },
-  { id: "demo-jordan", slug: "jordan", display_name: "Jordan Springwater", short_name: "Jordan", initials: "JS", color: "#FF963D", rotation_slot: 3, is_admin: false, active: true },
+  { id: "demo-jake", slug: "jake", display_name: "Jake Nelson", short_name: "Jake", initials: "JN", color: "#A855F7", rotation_slot: 0, is_admin: true, active: true },
+  { id: "demo-chaz", slug: "chaz", display_name: "Chaz Nelson", short_name: "Chaz", initials: "CN", color: "#3B82F6", rotation_slot: 1, is_admin: false, active: true },
+  { id: "demo-stephen", slug: "stephen", display_name: "Stephen Edwards", short_name: "Stephen", initials: "SE", color: "#EF4444", rotation_slot: 2, is_admin: false, active: true },
+  { id: "demo-jordan", slug: "jordan", display_name: "Jordan Springwater", short_name: "Jordan", initials: "JS", color: "#F97316", rotation_slot: 3, is_admin: false, active: true },
 ];
 
 const PACE: Record<string, number> = { jake: 540, chaz: 600, stephen: 510, jordan: 570 }; // s per mile

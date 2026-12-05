@@ -122,15 +122,18 @@ function Spark({ values, color, dash }: { values: number[]; color: string; dash?
   );
 }
 
-export function RunnerGrid({ runners, onOpen }: { runners: RunnerCard[]; onOpen: (id: string) => void }) {
+export function RunnerGrid({ runners, onOpen, meId }: { runners: RunnerCard[]; onOpen: (id: string) => void; meId?: string }) {
   return (
     <section aria-label="Runners" className="grid grid-cols-2 gap-x-5 gap-y-5 border-t border-line pt-5">
       {runners.map((r) => (
-        <button key={r.member.id} onClick={() => onOpen(r.member.id)} className="flex flex-col gap-0.5 text-left"
+        <button key={r.member.id} onClick={() => onOpen(r.member.id)}
+          className={`flex flex-col gap-0.5 text-left ${r.member.id === meId ? "-ml-3 rounded-r-[10px] border-l-2 pl-2.5" : ""}`}
+          style={r.member.id === meId ? { borderColor: r.member.color, background: `linear-gradient(90deg, ${r.member.color}1f, transparent 70%)` } : undefined}
           aria-label={`${r.member.display_name}, rank ${r.rank}, ${r.miles.toFixed(1)} miles this week`}>
           <span className="flex items-center gap-2 text-[12px] font-semibold" style={{ color: textTint(r.member.color) }}>
             <Avatar m={r.member} size={24} />
             {r.rank} · {r.member.short_name}
+            {r.member.id === meId && <span className="rounded-full px-1.5 text-[10px] font-bold uppercase tracking-wider text-ink" style={{ background: r.member.color }}>You</span>}
           </span>
           <span className="num text-[30px] font-semibold leading-tight">
             {r.miles.toFixed(1)}{" "}
@@ -219,7 +222,7 @@ export function HomeView({ data, today, now, live, celebrate, nav }: { data: Clu
         </div>
       )}
       <MileageChart data={data} today={today} now={now} />
-      <RunnerGrid runners={h.runners} onOpen={nav.openRunner} />
+      <RunnerGrid runners={h.runners} onOpen={nav.openRunner} meId={data.meId} />
       <button onClick={nav.goMe} className="text-left" aria-label="Your badges. Open profile">
         <BadgeCounters sim={mine.receivedSim} gso={mine.receivedGso} compact />
       </button>
