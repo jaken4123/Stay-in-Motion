@@ -11,13 +11,13 @@ import { EnergySheet, RunFormSheet } from "./LogRun";
 import { AdminSheet, MeView, RunnerSheet, RunsView } from "./Profile";
 import { Notice, Skeleton } from "./ui";
 import { KickAssCelebration } from "./KickAss";
-import { GratitudeView } from "./Private";
+import { StravaPage } from "./StravaPage";
 import { AddPhotoButton, usePhotos } from "./CameraRoll";
 import { CrewView } from "./Crew";
 import { TripMilestone } from "./TripMilestone";
 import { Welcome } from "./Welcome";
 
-type Tab = "home" | "battles" | "crew" | "gratitude" | "runs" | "me";
+type Tab = "home" | "battles" | "crew" | "strava" | "runs" | "me";
 
 function LoadingScreen() {
   return (
@@ -33,9 +33,8 @@ function LoadingScreen() {
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Home" },
-  { id: "battles", label: "Battles" },
   { id: "crew", label: "Crew" },
-  { id: "gratitude", label: "Gratitude" },
+  { id: "strava", label: "Strava" },
   { id: "runs", label: "My runs" },
   { id: "me", label: "Me" },
 ];
@@ -184,9 +183,17 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
               <HomeView data={data} today={today} now={backend.now()} live={live} celebrate={celebrate}
                 nav={{ openBattle: (b) => setBattleKey({ ws: b.weekStart, aId: b.a.member.id }), openRunner: setRunnerId, openLog, goMe: () => setTab("me") }} />
             )}
+            {tab === "home" && (
+              <button onClick={() => { setTab("battles"); window.scrollTo({ top: 0 }); }} className="mt-6 flex min-h-12 w-full items-center justify-between rounded-[14px] border border-line-2 px-4 text-[14px] font-semibold">
+                All of this week&apos;s battles <span aria-hidden="true">→</span>
+              </button>
+            )}
+            {tab === "battles" && (
+              <button onClick={() => setTab("home")} className="mb-3 min-h-11 text-[13px] text-muted">← Home</button>
+            )}
             {tab === "battles" && <BattlesView data={data} today={today} onOpen={(b) => setBattleKey({ ws: b.weekStart, aId: b.a.member.id })} />}
             {tab === "crew" && <CrewView data={data} today={today} backend={backend} photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload} />}
-            {tab === "gratitude" && <GratitudeView club={data} backend={backend} today={today} />}
+            {tab === "strava" && <StravaPage data={data} today={today} backend={backend} refresh={refresh} />}
             {tab === "runs" && (
               <RunsView data={data} today={today} backend={backend} photos={photos.photos} photoError={photos.error} reloadPhotos={photos.reload}
                 onEdit={(r) => { setEditing(r); setLogKey((k) => k + 1); setLogOpen(true); }}
@@ -237,7 +244,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
               Log Run
             </button>
           </div>
-          <nav aria-label="Main" className="grid grid-cols-6 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
+          <nav aria-label="Main" className="grid grid-cols-5 border-t border-line bg-ink/95 backdrop-blur" style={{ paddingBottom: "var(--safe-bottom)" }}>
             {TABS.map((t) => (
               <button key={t.id} onClick={() => { setTab(t.id); window.scrollTo({ top: 0 }); if (t.id === "runs" || t.id === "me" || t.id === "crew") void photos.reload(); }} aria-current={tab === t.id ? "page" : undefined}
                 className={`h-14 border-t-2 text-[11.5px] ${tab === t.id ? "font-semibold text-fg" : "border-transparent text-muted"}`}

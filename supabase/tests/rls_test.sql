@@ -445,6 +445,34 @@ reset role;
 do $$ begin perform public.strava_forget((select id from public.members order by rotation_slot limit 1)); end $$;
 select t.ok(not exists (select 1 from private.strava_connections), 'strava disconnect removes tokens');
 
+-- ===== Strava auto-sync =======================================================
+do $$ declare m uuid := (select id from public.members order by rotation_slot limit 1); r1 uuid; r2 uuid; d date := (now() at time zone 'America/Chicago')::date - 1; begin
+  perform public.strava_save(m, 777, 'a', 'r', now() + interval '6 hours', 'read,activity:read_all');
+  perform t.ok((select auto_log from public.strava_auto_status(m)) = false, 'auto-log is off until the member turns it on');
+  perform public.strava_set_auto(m, true);
+  perform t.ok((select auto_log and auto_since is not null from public.strava_auto_status(m)), 'turning auto-log on records when');
+  perform t.ok((select member_id from public.strava_by_athlete(777)) = m, 'webhook owner maps to the member');
+  r1 := public.strava_import_run(m, 9001, d, 5.123, 2700, 'Morning Run');
+  perform t.ok(r1 is not null and (select distance_mi from public.runs where id = r1) = 5.12, 'strava run becomes a club run');
+  perform t.ok(public.strava_import_run(m, 9001, d, 5.12, 2700, 'again') is null, 'same activity never imports twice');
+  perform t.ok(public.strava_import_run(m, 9002, d, 5.14, 2650, 'dupe') is null, 'look-alike of an existing run is skipped');
+  perform t.ok(public.strava_import_run(m, 9003, d, 3, 100, 'too fast') is null, 'implausible pace is skipped');
+  perform t.ok(public.strava_update_import(9001, d, 6.2, 3200, 'edited'), 'strava edit applies');
+  perform t.ok((select distance_mi from public.runs where id = r1) = 6.2, 'strava edits follow');
+  perform t.ok(public.strava_delete_import(9001), 'strava delete applies');
+  perform t.ok(not exists (select 1 from public.runs where id = r1), 'strava delete removes the club run');
+  perform t.ok(9001 not in (select public.strava_imported_ids(m)), 'mapping goes with the run');
+  perform public.strava_set_auto(m, false);
+  perform t.ok((select not auto_log and auto_since is null from public.strava_auto_status(m)), 'auto-log can be turned off');
+  perform public.strava_forget_athlete(777);
+end $$;
+set role authenticated;
+select t.throws($q$select public.strava_import_run('00000000-0000-0000-0000-000000000000', 1, current_date, 1, 600, 'x')$q$, 'members cannot import for anyone');
+select t.throws('select * from public.strava_config_get()', 'members cannot read the webhook token');
+select t.throws($q$select public.strava_set_auto('00000000-0000-0000-0000-000000000000', true)$q$, 'members cannot flip auto-log directly');
+reset role;
+
+select n, name as failed_test from t.results where not ok order by n;
 select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed from t.results;
 do $$ begin
   if exists (select 1 from t.results where not ok) then raise exception 'RLS tests failed'; end if;

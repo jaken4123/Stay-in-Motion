@@ -10,19 +10,32 @@ export type StravaRun = {
   // extra detail (present from the server; optional so older shapes still work)
   start?: string; elapsed?: number; elev_ft?: number; avg_hr?: number | null; max_hr?: number | null; cadence?: number | null;
   kudos?: number; prs?: number; achievements?: number; polyline?: string; indoor?: boolean;
+  type?: string; isRun?: boolean; imported?: boolean; elev_high_ft?: number | null; elev_low_ft?: number | null;
+  max_mph?: number | null; watts?: number | null; kj?: number | null; effort?: number | null; temp_f?: number | null;
+  comments?: number; photos?: number; tag?: string | null; commute?: boolean; private?: boolean;
+};
+export type StravaTotals = { count: number; miles: number; hours: number; elev_ft: number } | null;
+export type StravaStats = {
+  run: { recent: StravaTotals; ytd: StravaTotals; all: StravaTotals };
+  ride: { recent: StravaTotals; ytd: StravaTotals; all: StravaTotals };
+  swim: { recent: StravaTotals; ytd: StravaTotals; all: StravaTotals };
 };
 export type StravaDetail = {
   run: StravaRun; description: string; calories: number | null; device: string | null; gear: string | null;
   splits: { n: number; miles: number; seconds: number; elev_ft: number; hr: number | null }[];
   efforts: { name: string; seconds: number; pr: boolean }[];
+  laps?: { n: number; miles: number; seconds: number; elev_ft: number; hr: number | null }[];
+  segments?: { name: string; miles: number; seconds: number; pr: number | null; kom: number | null }[];
 };
-export type StravaStatus = { configured: boolean; connected: boolean };
+export type StravaStatus = { configured: boolean; connected: boolean; auto?: boolean; autoSince?: string | null };
 
 export interface StravaApi {
   status(): Promise<StravaStatus>;
   connect(): Promise<void>;       // sends the browser to Strava's consent page
   recent(limit?: number): Promise<StravaRun[]>;
   detail(id: number): Promise<StravaDetail>;
+  totals(): Promise<StravaStats>;
+  setAuto(on: boolean): Promise<void>;
   disconnect(): Promise<void>;
 }
 
@@ -56,6 +69,8 @@ export function stravaApi(mode: "live" | "demo"): StravaApi {
       connect: async () => undefined,
       recent: async () => [],
       detail: async () => { throw new BackendError("Strava isn't available in demo mode.", false); },
+      totals: async () => { throw new BackendError("Strava isn't available in demo mode.", false); },
+      setAuto: async () => undefined,
       disconnect: async () => undefined,
     };
   }
@@ -68,6 +83,8 @@ export function stravaApi(mode: "live" | "demo"): StravaApi {
     },
     recent: async (limit = 8) => (await call<{ runs: StravaRun[] }>("recent", { limit })).runs,
     detail: (id) => call<StravaDetail>("detail", { id }),
+    totals: () => call<StravaStats>("totals"),
+    setAuto: async (on) => { await call("set_auto", { on }); },
     disconnect: async () => { await call("disconnect"); },
   };
 }

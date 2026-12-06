@@ -76,7 +76,7 @@ export function StravaImport({ backend, myRuns, onPick }: {
 
   async function load() {
     setOpen(true); setError(null); setRuns(null);
-    try { setRuns(await api.recent()); } catch (e) { setError(errText(e, "Couldn't load your Strava runs.")); }
+    try { setRuns((await api.recent(25)).filter((r) => r.isRun !== false && !r.imported).slice(0, 8)); } catch (e) { setError(errText(e, "Couldn't load your Strava runs.")); }
   }
 
   if (!open) {

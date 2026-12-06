@@ -22,6 +22,7 @@ export function Welcome({ data, backend }: { data: ClubData; backend: ClubBacken
     ["🏃", "Log Run", "Miles + time after every run. You'll get a YOU KICKED ASS moment, then can send the crew some energy."],
     ["📸", "Photos", "Add a photo to any run. Location data is stripped before it leaves your phone."],
     ["👥", "Crew", "Tap anyone's face to see their profile, photos and recent runs."],
+    ["🟠", "Strava", "Connect Strava on the Strava tab to see every stat, and log runs in one tap (or turn on auto-log)."],
     ["🗺️", "Crew Route", "Every mile any of us runs moves the crew from Steve's to Chaz's to Jordan's to Jake's (My runs → Insights)."],
     ["🔒", "Private by default", "Gratitude, Poop Log and Vent Room are yours alone (Me → 🔒 Private). Feedback goes only to Jake."],
   ];
