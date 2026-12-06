@@ -10,6 +10,7 @@ import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Segmented, Sheet
 import { PrivateTools } from "./Private";
 import { AddPhotoButton, CameraRollView, PhotoSheet } from "./CameraRoll";
 import { MorningBoost } from "./Boost";
+import { StravaSettings } from "./Strava";
 import { FeedbackButton } from "./Feedback";
 import { InsightsView } from "./Insights";
 import { ProfilePhotos, ProfileStats } from "./ProfilePhotos";
@@ -219,6 +220,7 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       <section className="flex flex-col gap-2 border-t border-line pt-5">
         <div className="label">Settings</div>
         <MorningBoost data={data} backend={backend} refresh={refresh} />
+        <StravaSettings backend={backend} />
         <label className="flex min-h-11 items-center justify-between text-[14px]">
           Mute Get Shit On alerts
           <input type="checkbox" checked={data.prefs?.mute_trash_talk ?? false} onChange={() => void toggleMute()} className="h-5 w-5 accent-[#3DFF8F]" />

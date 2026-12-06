@@ -5,6 +5,7 @@ import { formatPace } from "@/lib/stats";
 import { POSITIVE_WORDINGS, TRASH_WORDING, type ClubData, type Run } from "@/lib/types";
 import { BackendError, type ClubBackend, type RunInput } from "@/lib/backend/types";
 import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Sheet } from "./ui";
+import { StravaImport } from "./Strava";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -48,7 +49,7 @@ function fieldsFrom(run: Run | null, today: ISODate): Fields {
 const inputCls = "h-12 w-full rounded-[12px] border border-line-2 bg-ink px-3 text-[17px] text-fg outline-none focus:border-fg";
 
 export function RunFormSheet({
-  open, onClose, backend, today, editing, onSaved, onDeleted,
+  open, onClose, backend, today, editing, onSaved, onDeleted, myRuns = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -57,6 +58,7 @@ export function RunFormSheet({
   editing: Run | null;
   onSaved: (run: Run, isNew: boolean) => void;
   onDeleted?: (id: string) => void;
+  myRuns?: { run_date: string; distance_mi: number }[];
 }) {
   const [f, setF] = useState<Fields>(() => fieldsFrom(editing, today));
   const [clientId] = useState(uuid);
@@ -103,6 +105,13 @@ export function RunFormSheet({
   return (
     <Sheet open={open} onClose={onClose} title={editing ? "Edit run" : "Log run"}>
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+        {!editing && (
+          <StravaImport backend={backend} myRuns={myRuns} onPick={(r) => {
+            const h = Math.floor(r.seconds / 3600), m = Math.floor((r.seconds % 3600) / 60), sec = r.seconds % 60;
+            setF((x) => ({ ...x, miles: String(r.miles), h: h ? String(h) : "", m: String(m), s: sec ? String(sec) : "", date: r.date <= today ? r.date : today, notes: x.notes || r.name.slice(0, 500) }));
+            setTouched(true);
+          }} />
+        )}
         <label className="flex flex-col gap-1.5">
           <span className="label">Distance (miles)</span>
           <input className={`${inputCls} num !text-[28px]`} inputMode="decimal" autoComplete="off" placeholder="0.0"

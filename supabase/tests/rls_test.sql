@@ -425,6 +425,26 @@ reset role;
 
 \set QUIET 0
 select n, case when ok then 'PASS' else 'FAIL' end as result, name from t.results order by n;
+-- ===== Strava import =========================================================
+select t.ok(public.strava_take_state('nope') is null, 'unknown strava state is rejected');
+do $$ declare m uuid := (select id from public.members order by rotation_slot limit 1); n text; begin
+  n := public.strava_new_state(m);
+  perform t.ok(public.strava_take_state(n) = m, 'strava state maps back to its member');
+  perform t.ok(public.strava_take_state(n) is null, 'strava state is single-use');
+  perform public.strava_save(m, 42, 'a', 'r', now() + interval '6 hours', 'read,activity:read');
+  perform t.ok((select athlete_id from public.strava_get(m)) = 42, 'strava connection saved');
+end $$;
+set role authenticated;
+select t.throws('select * from private.strava_connections', 'members cannot read strava tokens');
+select t.throws($q$select * from public.strava_get('00000000-0000-0000-0000-000000000000')$q$, 'members cannot call strava_get');
+select t.throws($q$select public.strava_new_state('00000000-0000-0000-0000-000000000000')$q$, 'members cannot mint strava state');
+reset role;
+set role anon;
+select t.throws('select public.strava_connected()', 'anon cannot ask strava status');
+reset role;
+do $$ begin perform public.strava_forget((select id from public.members order by rotation_slot limit 1)); end $$;
+select t.ok(not exists (select 1 from private.strava_connections), 'strava disconnect removes tokens');
+
 select count(*) filter (where ok) as passed, count(*) filter (where not ok) as failed from t.results;
 do $$ begin
   if exists (select 1 from t.results where not ok) then raise exception 'RLS tests failed'; end if;

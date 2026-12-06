@@ -197,6 +197,7 @@ export function ClubApp({ backend, banner }: { backend: ClubBackend; banner?: Re
 
             {logOpen && (
               <RunFormSheet key={logKey} open onClose={() => setLogOpen(false)} backend={backend} today={today} editing={editing}
+                myRuns={data.runs.filter((r) => r.member_id === data.meId)}
                 onSaved={(r, isNew) => void onSaved(r, isNew)}
                 onDeleted={() => { setLogOpen(false); setEditing(null); void refresh().then(() => setToast("Run deleted")); }} />
             )}
