@@ -5,7 +5,7 @@
 //   by Strava webhook). Only runs count; other activities are view-only.
 //
 // POST actions (JSON {action, ...}):
-//   status | start | exchange | recent | detail | totals | set_auto | disconnect
+//   status | start | exchange | recent | detail (+ charts & HR zones) | totals | set_auto | disconnect
 // GET  ?hub.mode=subscribe...  Strava webhook validation
 // POST {object_type, aspect_type, ...}  Strava webhook event
 //
@@ -148,6 +148,54 @@ async function ensureWebhook(sb: SupabaseClient): Promise<boolean> {
   return !!made.id;
 }
 
+/** Fetch an activity's streams (already ownership-checked), downsampled to ~240 points for charts. */
+async function streamsFor(token: string, id: number, run: boolean) {
+  const keys = "time,distance,heartrate,altitude,velocity_smooth,cadence,watts,temp,grade_smooth,moving";
+  const res = await get(token, `/activities/${id}/streams?keys=${keys}&key_by_type=true`);
+  if (!res.ok) return null;
+  type S = { data: (number | boolean | null)[] };
+  const raw = await res.json() as Record<string, S | undefined>;
+  const dist = raw.distance?.data as number[] | undefined;
+  if (!dist || dist.length < 2) return null;
+  const n = dist.length, target = 240, step = Math.max(1, Math.ceil(n / target));
+  const idx: number[] = [];
+  for (let i = 0; i < n; i += step) idx.push(i);
+  if (idx[idx.length - 1] !== n - 1) idx.push(n - 1);
+  const moving = raw.moving?.data as boolean[] | undefined;
+  // average each bucket so spikes don't vanish or dominate
+  const pick = (key: string, f: (x: number) => number | null) => {
+    const d = raw[key]?.data as (number | null)[] | undefined;
+    if (!d || !d.some((x) => typeof x === "number" && x !== 0)) return undefined;
+    return idx.map((i, k) => {
+      const end = k + 1 < idx.length ? idx[k + 1] : n;
+      let sum = 0, c = 0;
+      for (let j = i; j < end; j++) { const x = d[j]; if (typeof x === "number" && (!moving || moving[j] !== false)) { sum += x; c++; } }
+      return c ? f(sum / c) : null;
+    });
+  };
+  const rnd = (x: number, p = 0) => Math.round(x * 10 ** p) / 10 ** p;
+  return {
+    mi: idx.map((i) => rnd(dist[i] / MI, 3)),
+    hr: pick("heartrate", (x) => rnd(x)),
+    ft: pick("altitude", (x) => rnd(x * FT)),
+    pace: run ? pick("velocity_smooth", (x) => (x > 0.5 ? rnd(MI / x) : null)) : undefined,
+    mph: run ? undefined : pick("velocity_smooth", (x) => rnd(x * 2.23694, 1)),
+    cad: pick("cadence", (x) => rnd(x * (run ? 2 : 1))),
+    watts: pick("watts", (x) => rnd(x)),
+    tempF: pick("temp", (x) => rnd((x * 9) / 5 + 32)),
+    grade: pick("grade_smooth", (x) => rnd(x, 1)),
+  };
+}
+
+async function hrZones(token: string, id: number) {
+  const res = await get(token, `/activities/${id}/zones`);
+  if (!res.ok) return null;
+  const z = await res.json() as { type: string; distribution_buckets?: { min: number; max: number; time: number }[] }[];
+  const hr = z.find((x) => x.type === "heartrate")?.distribution_buckets;
+  if (!hr?.length || !hr.some((b) => b.time > 0)) return null;
+  return hr.slice(0, 7).map((b, i) => ({ n: i + 1, min: b.min, max: b.max, seconds: Math.round(b.time) }));
+}
+
 type WebhookEvent = { object_type: string; object_id: number; aspect_type: string; owner_id: number; subscription_id: number; updates?: Record<string, string> };
 
 async function handleEvent(sb: SupabaseClient, ev: WebhookEvent) {
@@ -274,7 +322,11 @@ Deno.serve(async (req) => {
         // Only ever show you YOUR OWN activity, even if Strava would return someone else's.
         const mine = (await conn(sb, member))?.athlete_id;
         if (!mine || a.athlete?.id !== mine) return json({ error: "That isn't one of your activities." }, 403);
-        const { data: ids } = await sb.rpc("strava_imported_ids", { p_member: member });
+        const [{ data: ids }, streams, zones] = await Promise.all([
+          sb.rpc("strava_imported_ids", { p_member: member }),
+          streamsFor(token, a.id, isRun(a) || /Walk|Hike/.test(a.sport_type ?? a.type ?? "")).catch(() => null),
+          hrZones(token, a.id).catch(() => null),
+        ]);
         const EFFORTS = new Set(["400m", "1/2 mile", "1k", "1 mile", "2 mile", "5k", "10k", "15k", "10 mile", "20k", "half-marathon", "marathon"]);
         return json({
           run: summary(a, ((ids as number[] | null) ?? []).map(Number).includes(a.id)),
@@ -291,6 +343,7 @@ Deno.serve(async (req) => {
             elev_ft: Math.round((l.total_elevation_gain ?? 0) * FT), hr: r1(l.average_heartrate),
           })) : [],
           efforts: (a.best_efforts ?? []).filter((e) => EFFORTS.has(String(e.name).toLowerCase())).map((e) => ({ name: e.name, seconds: e.moving_time, pr: e.pr_rank === 1 })),
+          streams, zones,
           segments: (a.segment_efforts ?? []).slice(0, 15).map((s) => ({
             name: String(s.segment?.name ?? s.name ?? "").slice(0, 80), miles: Math.round((s.distance / MI) * 100) / 100,
             seconds: s.moving_time, pr: s.pr_rank ?? null, kom: s.kom_rank ?? null,

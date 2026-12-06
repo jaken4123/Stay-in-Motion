@@ -11,6 +11,7 @@ import {
   type StravaDetail, type StravaRun, type StravaStats, type StravaStatus, type StravaTotals,
 } from "@/lib/strava";
 import { RunFormSheet } from "./LogRun";
+import { StravaCharts, WeeklyStrava } from "./StravaCharts";
 import { GhostButton, Notice, Sheet } from "./ui";
 
 const ORANGE = "#FC4C02";
@@ -159,6 +160,8 @@ export function StravaPage({ data, today, backend, refresh }: { data: ClubData; 
         <Stat label="Avg pace" value={mMiles > 0 ? formatPace(mMiles, mSecs) : "—"} />
         <Stat label="Climbed" value={`${Math.round(mElev).toLocaleString()} ft`} />
       </div>
+
+      <WeeklyStrava runs={runs} today={today} color={me.color} />
 
       {stats && <Totals stats={stats} />}
 
@@ -329,6 +332,7 @@ function Detail({ act, api, color, logged, canLog, onClose, onLog }: {
         </div>
         <div className="h-[200px] w-full"><Route polyline={r.polyline} w={340} h={200} color={isRun ? color : "#8B93A1"} indoor={r.indoor} label={r.name || "activity"} /></div>
         <div className="grid grid-cols-3 gap-2">{stats.map(([l, v, s]) => <Stat key={l} label={l} value={v} sub={s} />)}</div>
+        {d?.streams && <StravaCharts streams={d.streams} zones={d.zones} isRun={isRun} />}
         <div className="flex flex-wrap gap-x-3 text-[12px] text-muted">
           {r.prs ? <span>🏆 {r.prs} PR{r.prs > 1 ? "s" : ""}</span> : null}
           {r.achievements ? <span>🎖️ {r.achievements} achievement{r.achievements > 1 ? "s" : ""}</span> : null}
@@ -339,7 +343,7 @@ function Detail({ act, api, color, logged, canLog, onClose, onLog }: {
           {r.private ? <span>🔒 Only you on Strava</span> : null}
         </div>
         {error && <Notice tone="error">{error}</Notice>}
-        {!d && !error && <p className="text-[13px] text-muted">Loading splits…</p>}
+        {!d && !error && <p className="text-[13px] text-muted">Loading charts and splits…</p>}
         {d && d.splits.some((s) => s.miles >= 0.95) && <Bars title="Mile splits" rows={d.splits} color={isRun ? color : "#8B93A1"} />}
         {d?.laps && d.laps.length > 1 && <Bars title="Laps" rows={d.laps} color="#56627A" />}
         {d && d.efforts.length > 0 && (

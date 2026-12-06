@@ -4,6 +4,7 @@
 import { supabaseBrowser } from "./supabase/client";
 import { BackendError } from "./backend/types";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./env";
+import type { Streams, Zone } from "./streams";
 
 export type StravaRun = {
   id: number; name: string; date: string; miles: number; seconds: number;
@@ -26,6 +27,8 @@ export type StravaDetail = {
   efforts: { name: string; seconds: number; pr: boolean }[];
   laps?: { n: number; miles: number; seconds: number; elev_ft: number; hr: number | null }[];
   segments?: { name: string; miles: number; seconds: number; pr: number | null; kom: number | null }[];
+  streams?: Streams | null;
+  zones?: Zone[] | null;
 };
 export type StravaStatus = { configured: boolean; connected: boolean; auto?: boolean; autoSince?: string | null };
 
