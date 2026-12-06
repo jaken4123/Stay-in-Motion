@@ -11,6 +11,7 @@ import { PrivateTools } from "./Private";
 import { AddPhotoButton, CameraRollView, PhotoSheet } from "./CameraRoll";
 import { MorningBoost } from "./Boost";
 import { StravaSettings } from "./Strava";
+import { StravaTab } from "./StravaTab";
 import { FeedbackButton } from "./Feedback";
 import { InsightsView } from "./Insights";
 import { ProfilePhotos, ProfileStats } from "./ProfilePhotos";
@@ -148,7 +149,7 @@ export function BadgeStrip({ sim, gso }: { sim: number; gso: number }) {
 }
 
 export function MeView({ data, today, backend, refresh, onAdmin, photos, photoError, reloadPhotos }: { data: ClubData; today: ISODate; backend: ClubBackend; refresh: () => void; onAdmin: () => void } & Omit<PhotoProps, "backend">) {
-  const [tab, setTab] = useState<"photos" | "private" | "details">("photos");
+  const [tab, setTab] = useState<"photos" | "private" | "strava" | "details">("photos");
   const me = data.members.find((m) => m.id === data.meId)!;
   const t = badgeTotals(data, me.id);
   const ws = weekStart(today);
@@ -190,7 +191,7 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       </header>
       <ProfileStats data={data} memberId={me.id} photos={photos} />
       <Segmented label="Profile view" value={tab} onChange={setTab}
-        options={[{ value: "photos", label: "Photos" }, { value: "private", label: "🔒 Private" }, { value: "details", label: "Settings" }]} />
+        options={[{ value: "photos", label: "Photos" }, { value: "private", label: "🔒 Private" }, ...(backend.mode === "live" ? [{ value: "strava" as const, label: "Strava" }] : []), { value: "details", label: "Settings" }]} />
       {tab === "photos" && <>
       <ProfilePhotos data={data} backend={backend} memberId={me.id} photos={photos} error={photoError} reload={reloadPhotos} />
       <div className="flex flex-col gap-2">
@@ -199,6 +200,7 @@ export function MeView({ data, today, backend, refresh, onAdmin, photos, photoEr
       </div>
       </>}
       {tab === "private" && <PrivateTools club={data} backend={backend} refresh={refresh} />}
+      {tab === "strava" && <StravaTab data={data} today={today} backend={backend} refresh={refresh} />}
       {tab === "details" && <>
 
       <section className="flex flex-col gap-2 border-t border-line pt-5">

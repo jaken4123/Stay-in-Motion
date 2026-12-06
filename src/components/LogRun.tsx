@@ -6,6 +6,7 @@ import { POSITIVE_WORDINGS, TRASH_WORDING, type ClubData, type Run } from "@/lib
 import { BackendError, type ClubBackend, type RunInput } from "@/lib/backend/types";
 import { Avatar, GhostButton, Notice, PoopLabel, PrimaryButton, Sheet } from "./ui";
 import { StravaImport } from "./Strava";
+import type { StravaRun } from "@/lib/strava";
 
 function uuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -46,10 +47,15 @@ function fieldsFrom(run: Run | null, today: ISODate): Fields {
   return { miles: String(run.distance_mi), h: h ? String(h) : "", m: String(m), s: s ? String(s) : "", date: run.run_date, notes: run.notes ?? "" };
 }
 
+function fromStrava(r: StravaRun, today: ISODate, notes: string): Fields {
+  const h = Math.floor(r.seconds / 3600), m = Math.floor((r.seconds % 3600) / 60), sec = r.seconds % 60;
+  return { miles: String(r.miles), h: h ? String(h) : "", m: String(m), s: sec ? String(sec) : "", date: r.date <= today ? r.date : today, notes: notes || r.name.slice(0, 500) };
+}
+
 const inputCls = "h-12 w-full rounded-[12px] border border-line-2 bg-ink px-3 text-[17px] text-fg outline-none focus:border-fg";
 
 export function RunFormSheet({
-  open, onClose, backend, today, editing, onSaved, onDeleted, myRuns = [],
+  open, onClose, backend, today, editing, onSaved, onDeleted, myRuns = [], prefill,
 }: {
   open: boolean;
   onClose: () => void;
@@ -59,8 +65,9 @@ export function RunFormSheet({
   onSaved: (run: Run, isNew: boolean) => void;
   onDeleted?: (id: string) => void;
   myRuns?: { run_date: string; distance_mi: number }[];
+  prefill?: StravaRun;
 }) {
-  const [f, setF] = useState<Fields>(() => fieldsFrom(editing, today));
+  const [f, setF] = useState<Fields>(() => (prefill && !editing ? fromStrava(prefill, today, "") : fieldsFrom(editing, today)));
   const [clientId] = useState(uuid);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,11 +113,7 @@ export function RunFormSheet({
     <Sheet open={open} onClose={onClose} title={editing ? "Edit run" : "Log run"}>
       <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
         {!editing && (
-          <StravaImport backend={backend} myRuns={myRuns} onPick={(r) => {
-            const h = Math.floor(r.seconds / 3600), m = Math.floor((r.seconds % 3600) / 60), sec = r.seconds % 60;
-            setF((x) => ({ ...x, miles: String(r.miles), h: h ? String(h) : "", m: String(m), s: sec ? String(sec) : "", date: r.date <= today ? r.date : today, notes: x.notes || r.name.slice(0, 500) }));
-            setTouched(true);
-          }} />
+          <StravaImport backend={backend} myRuns={myRuns} onPick={(r) => { setF((x) => fromStrava(r, today, x.notes)); setTouched(true); }} />
         )}
         <label className="flex flex-col gap-1.5">
           <span className="label">Distance (miles)</span>

@@ -5,13 +5,24 @@ import { supabaseBrowser } from "./supabase/client";
 import { BackendError } from "./backend/types";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./env";
 
-export type StravaRun = { id: number; name: string; date: string; miles: number; seconds: number };
+export type StravaRun = {
+  id: number; name: string; date: string; miles: number; seconds: number;
+  // extra detail (present from the server; optional so older shapes still work)
+  start?: string; elapsed?: number; elev_ft?: number; avg_hr?: number | null; max_hr?: number | null; cadence?: number | null;
+  kudos?: number; prs?: number; achievements?: number; polyline?: string; indoor?: boolean;
+};
+export type StravaDetail = {
+  run: StravaRun; description: string; calories: number | null; device: string | null; gear: string | null;
+  splits: { n: number; miles: number; seconds: number; elev_ft: number; hr: number | null }[];
+  efforts: { name: string; seconds: number; pr: boolean }[];
+};
 export type StravaStatus = { configured: boolean; connected: boolean };
 
 export interface StravaApi {
   status(): Promise<StravaStatus>;
   connect(): Promise<void>;       // sends the browser to Strava's consent page
-  recent(): Promise<StravaRun[]>;
+  recent(limit?: number): Promise<StravaRun[]>;
+  detail(id: number): Promise<StravaDetail>;
   disconnect(): Promise<void>;
 }
 
@@ -44,6 +55,7 @@ export function stravaApi(mode: "live" | "demo"): StravaApi {
       status: async () => ({ configured: false, connected: false }),
       connect: async () => undefined,
       recent: async () => [],
+      detail: async () => { throw new BackendError("Strava isn't available in demo mode.", false); },
       disconnect: async () => undefined,
     };
   }
@@ -54,12 +66,10 @@ export function stravaApi(mode: "live" | "demo"): StravaApi {
       if (!url.startsWith("https://www.strava.com/")) throw new BackendError("Unexpected Strava link.", false);
       window.location.href = url;
     },
-    recent: async () => (await call<{ runs: StravaRun[] }>("recent")).runs,
+    recent: async (limit = 8) => (await call<{ runs: StravaRun[] }>("recent", { limit })).runs,
+    detail: (id) => call<StravaDetail>("detail", { id }),
     disconnect: async () => { await call("disconnect"); },
   };
 }
 
-/** A Strava run that already looks logged (same day, within 0.05 mi). */
-export function looksLogged(r: StravaRun, mine: { run_date: string; distance_mi: number }[]) {
-  return mine.some((m) => m.run_date === r.date && Math.abs(m.distance_mi - r.miles) <= 0.05);
-}
+export { decodePolyline, looksLogged, routePath } from "./route";
